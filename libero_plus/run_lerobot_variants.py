@@ -27,8 +27,9 @@ Environment variables (besides those of run_lerobot_libero_logged.py: RESET_LOG 
   LP_CATEGORY        task_classification.json category (default "Robot Initial States").
   LP_IDS             comma-separated variant task ids (0-based) instead of a category; LP_LIMIT keeps the first n.
   ARM                as above (default as_is).
-  STRIP_SUFFIX       1 (default): the instruction is the LIBERO-Plus language with its metadata suffix
-                     (" view ... initstate ...") removed; 0 keeps it.
+  STRIP_SUFFIX       1 (default): the instruction is that of the original LIBERO task behind the variant, i.e. the
+                     LIBERO-Plus language without its metadata suffix (task_names.py); 0 keeps the suffix.
+                     Not allowed for Language Instructions variants, whose instruction is the perturbation.
   EPISODES_LOG       per-episode results (default: RESET_LOG name + "_episodes.jsonl").
   HOMING_MAX_STEPS (60), HOMING_POS_TOL (0.002 m), HOMING_ROT_TOL (0.02 rad), HOMING_SETTLE (10).
 
@@ -52,6 +53,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
+sys.path.insert(0, HERE)
+from task_names import base_language, split_name  # noqa: E402
 
 ARM = os.environ.get("ARM", "as_is")
 ARMS = ("as_is", "no_shift", "debias_state", "homing")
@@ -158,7 +161,6 @@ class Rotation:
 import lerobot.envs.libero as libero_env  # noqa: E402
 from lerobot.envs.utils import NEW_ROLLOUT_OPTION, FreezeAfterEpisodeEnd  # noqa: E402
 
-SUFFIX_RE = re.compile(r" view(?: -?\d+)+ initstate \d+(?: noise \d+)?$")
 INITSTATE_RE = re.compile(r"_initstate_(\d+)")
 
 
@@ -179,7 +181,7 @@ def select_variants(suite_name, suite):
 
 
 def base_name(task_name):
-    return task_name.split("_view_")[0]
+    return split_name(task_name)[0]
 
 
 def eef_pose(problem_env):
@@ -220,10 +222,9 @@ class VariantEnv(libero_env.LiberoEnv):
         self.variant_name = self.task
         self.raw_language = self.task_description
         if STRIP_SUFFIX:
-            stripped = SUFFIX_RE.sub("", self.task_description)
-            if stripped == self.task_description:
-                raise ValueError(f"no LIBERO-Plus suffix found in {self.task_description!r}")
-            self.task_description = stripped
+            if "_language_" in split_name(self.variant_name)[1]:
+                raise ValueError(f"STRIP_SUFFIX=1 would replace the perturbed instruction of {self.variant_name!r}")
+            self.task_description = base_language(self.variant_name)
         # LIBERO-Plus plays every variant from initial state 0 of the base task.
         self.init_state_id = 0
         self._reset_stride = 0
