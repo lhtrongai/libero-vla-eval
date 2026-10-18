@@ -3,7 +3,7 @@
 # Installs exact versions from the lock file captured on 2026-09-27, after the reproduction check passed: OpenVLA-7B LIBERO-Spatial 80.5% (161/200) on MuJoCo 3.3.7.
 set -e
 export DEBIAN_FRONTEND=noninteractive PIP_ROOT_USER_ACTION=ignore TF_CPP_MIN_LOG_LEVEL=3
-LOCK=/workspace/env/requirements-lock.txt
+LOCK=${LOCK:-$(dirname "$(readlink -f "$0")")/requirements-lock.txt}   # the lock file next to this script
 apt-get update -qq > /dev/null 2>&1 || { echo "ERROR: apt-get update"; exit 1; }
 apt-get install -y -qq libegl1 libgl1 libglew-dev libosmesa6-dev > /dev/null 2>&1 || { echo "ERROR: apt-get install"; exit 1; }
 [ -d /workspace/LIBERO ] || git clone -q https://github.com/Lifelong-Robot-Learning/LIBERO.git /workspace/LIBERO
