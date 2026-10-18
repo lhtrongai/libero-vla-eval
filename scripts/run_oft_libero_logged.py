@@ -6,11 +6,14 @@ with JPEG_ROUNDTRIP=off, resize_image_for_policy). Every episode is appended to 
 the initial state passed to the environment is checked against the LIBERO init file for (task_id, episode_idx).
 With the default initial states, --num_trials_per_task N runs initial states 0..N-1 of every task.
 
-Optional control (see image_pipeline.py):
+Optional control (image steps: see image_pipeline.py):
     JPEG_ROUNDTRIP=off    resize third-person and wrist images without the JPEG round trip.
     SAVE_POLICY_INPUTS=1  save each episode's first third-person and wrist input images as PNGs.
+    CAMERA_TEXTURE_LOOKS="agentview=dark,robot0_eye_in_hand=training"  render each listed camera with its own
+        texture look (see per_camera_textures.py); the looks go to run_meta.json and to every record.
 Each record holds jpeg_input_mad (third-person and wrist): the mean absolute difference between the first
-input images with and without the JPEG round trip.
+input images with and without the JPEG round trip. run_meta.json holds camera_textures in every run: each
+camera's look and a hash of the texture content it renders.
 
 Usage: OUT_DIR=/path/to/output python run_oft_libero_logged.py <OFT run_libero_eval.py arguments>
 """
@@ -24,7 +27,9 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import episode_logging as el  # noqa: E402
 import image_pipeline as ip  # noqa: E402
+import per_camera_textures as pct  # noqa: E402
 
+CAMERA_LOOKS = pct.install_from_env()  # before any env is built; None (nothing patched) without the variable
 OFT_ROOT = os.environ.get("OFT_ROOT", "/workspace/openvla-oft")
 OUT_DIR = os.path.abspath(os.environ["OUT_DIR"])
 sys.path.insert(0, OFT_ROOT)
@@ -57,6 +62,7 @@ class Tracker:
     first_input_pending = False
     jpeg_input_mad = None
     policy_input_png = None
+    camera_looks = None
 
 
 T = Tracker()
@@ -84,6 +90,7 @@ class EnvRecorder:
         T.policy_input_png = None
         obs = self._env.set_init_state(state)
         T.fixtures = el.fixture_poses(self._env.env)
+        T.camera_looks = pct.episode_record(self._env.env.sim)  # after the first render: plan built and checked
         return obs
 
     def step(self, action):
@@ -149,6 +156,8 @@ def save_rollout_video(rollout_images, idx, success, task_description, log_file=
         "jpeg_input_mad": T.jpeg_input_mad,
         "policy_input_png": T.policy_input_png,
     }
+    if T.camera_looks:
+        record["camera_texture_looks"] = T.camera_looks
     EPISODES.write(json.dumps(record) + "\n")
     EPISODES.flush()
     return _original_save_rollout_video(rollout_images, idx, success, task_description, log_file=log_file)
@@ -167,6 +176,8 @@ def run_metadata():
         "versions": el.versions(("tensorflow",)),
         "libero_package": libero_dir,
         "textures": el.texture_state(os.path.join(libero_dir, "assets")),
+        "camera_textures": pct.camera_texture_identity(os.path.join(libero_dir, "assets")),
+        "camera_texture_looks": pct.describe(),
         "start_time": time.strftime("%Y-%m-%d %H:%M:%S"),
         **{k: v for k, v in el.host_info().items() if k != "time"},
     }

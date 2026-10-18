@@ -12,7 +12,8 @@ What each check means:
     noise streams identical - every noise draw of the task's batch is the same, in order.
 
 Typical reads: a rerun with the same seed should match on all four; a policy-seed change with
-SCENE_SEED_SHIFT pinning should match on fixtures and first frames and differ on noise.
+SCENE_SEED_SHIFT pinning should match on fixtures and first frames and differ on noise. A run with
+CAMERA_TEXTURE_LOOKS should match, camera by camera, the first frames of the run with that camera's look.
 
 Usage: python compare_episode_logs.py A_resets.jsonl B_resets.jsonl
 """
@@ -51,7 +52,7 @@ def main(path_a, path_b):
     keys = sorted(set(a) & set(b))
     print(f"episodes matched by (task, initial state): {len(keys)} (A has {len(a)}, B has {len(b)})")
     same_fix, same_frame, n_frame, shifts = 0, 0, 0, []
-    per_task = {}
+    per_task, per_camera = {}, {}
     for key in keys:
         fa, fb = a[key]["fixtures"], b[key]["fixtures"]
         identical = fa == fb
@@ -62,6 +63,10 @@ def main(path_a, path_b):
         if a[key].get("frame_sha1") and b[key].get("frame_sha1"):
             n_frame += 1
             same_frame += a[key]["frame_sha1"] == b[key]["frame_sha1"]
+            for cam in set(a[key]["frame_sha1"]) & set(b[key]["frame_sha1"]):
+                c = per_camera.setdefault(cam, [0, 0])
+                c[0] += a[key]["frame_sha1"][cam] == b[key]["frame_sha1"][cam]
+                c[1] += 1
         t = per_task.setdefault(key[0], [0, 0])
         t[0] += identical
         t[1] += 1
@@ -69,7 +74,9 @@ def main(path_a, path_b):
           + (f"; largest fixture xy shift per episode: median {np.median(shifts):.1f} mm, max {max(shifts):.1f} mm"
              if shifts else "; no fixtures in these tasks"))
     print("  per task: " + ", ".join(f"{t}: {v[0]}/{v[1]}" for t, v in sorted(per_task.items())))
-    print(f"first frames identical: {same_frame}/{n_frame}")
+    print(f"first frames identical: {same_frame}/{n_frame}"
+          + (" (per camera: " + ", ".join(f"{cam} {v[0]}/{v[1]}" for cam, v in sorted(per_camera.items())) + ")"
+             if per_camera else ""))
 
     na, nb = noise_path(path_a), noise_path(path_b)
     if not (na and nb):

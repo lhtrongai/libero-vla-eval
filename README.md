@@ -17,6 +17,7 @@ OpenVLA-7B LIBERO-Spatial, initial states 0-19: scripts/eval_libero.py 161/200 a
 | `scripts/run_lerobot_libero_logged.py` | Runs `lerobot-eval` unchanged and logs every reset (initial state, seed, fixtures, first frames), every policy-noise draw and the run metadata. |
 | `scripts/image_pipeline.py`, `scripts/summarize_pipeline_cells.py` | Switches for the evaluation image steps (`JPEG_ROUNDTRIP=off`, `--center_crop False`) and a paired summary of such cells against a reference run. |
 | `scripts/scene_manifest.py`, `scripts/compare_episode_logs.py` | CPU-only: the scenes a `lerobot-eval` run would see, and an episode-by-episode check of two runs (fixtures, first frames, initial noise). |
+| `scripts/per_camera_textures.py`, `scripts/check_per_camera_textures.py` | Each camera with its own texture look in the same episode (`CAMERA_TEXTURE_LOOKS`, used by both logging runners), and a CPU or GPU check that compares the result pixel by pixel with the two original builds. |
 | `scripts/run_oft_libero_tasks.py`, `scripts/run_camera_track_oft.sh`, `scripts/run_instruction_conditions.sh` | OFT on a subset of task ids, and the batch scripts used for the camera-track and instruction runs. |
 | `scripts/reproduction_table.py` | Recomputes the rerun check above from `results/`. |
 | `libero_plus/run_category.py` | Runs the original OFT or OpenVLA script on one LIBERO-Plus category (`LP_CATEGORY`), exposing only that category's task ids. |
@@ -74,6 +75,14 @@ bash /workspace/libero-vla-eval/env/setup_env.sh   # once per machine: system pa
   python scripts/scene_manifest.py --suite libero_spatial --start_seed 1000 --states 50 --workers 6 --out spatial_1000.jsonl
   # two runs (or a run and a manifest): same fixtures, same first frames, same initial noise?
   python scripts/compare_episode_logs.py /workspace/runs/a/resets.jsonl /workspace/runs/b/resets.jsonl
+  ```
+- **Per-camera texture looks.** Both logging runners can render each camera with its own look in the same episode, e.g. the third-person camera dark and the wrist camera with the training look: `CAMERA_TEXTURE_LOOKS="agentview=dark,robot0_eye_in_hand=training"`. Looks are `training` (sRGB tag ignored, as before MuJoCo 3.3.3) and `dark` (tag honored); cameras not listed keep the look of the asset folder in use. Every tagged texture gets a twin with the other colorspace and every material using one a twin material, and the affected geoms are pointed at the right material just before each camera renders; textures do not enter the physics. Every run records each camera's look and a hash of the texture content it renders (`camera_textures` in the run metadata). Renderer check, no policy needed (scripted actions; requires identical simulation states and pixel-identical images):
+  ```bash
+  python scripts/check_per_camera_textures.py record --stack oft --role original --out training.npz   # training-look LIBERO first on PYTHONPATH
+  python scripts/check_per_camera_textures.py record --stack oft --role original --out dark.npz       # shipped LIBERO first on PYTHONPATH
+  python scripts/check_per_camera_textures.py record --stack oft --role per_camera --condition wrist_dark_only --out pc.npz
+  python scripts/check_per_camera_textures.py compare --training training.npz --dark dark.npz pc.npz --json summary.json
+  # LeRobot stack: --stack lerobot, with LIBERO_ASSETS_DIR selecting the asset folder.
   ```
 
 ## Known pitfalls

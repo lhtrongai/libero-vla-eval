@@ -15,7 +15,8 @@ NOISE_LOG (default: RESET_LOG name + "_noise.jsonl"), one JSON line per flow-mat
     task_id, batch, batch_call_ix, shape, sha1 of the whole batch; for the first draw after an explicit
     reset also row_sha1 (one hash per sub-env), i.e. the initial noise of each episode.
 RUN_META (default: RESET_LOG name + "_meta.json"): argv, package versions, LeRobot commit, policy revision
-    and weight hash, LIBERO assets folder and the sRGB tag of its floor textures, GPU, host.
+    and weight hash, LIBERO assets folder and the sRGB tag of its floor textures, each camera's texture look
+    and content hash (camera_textures), GPU, host.
 
 Optional controls:
     SCENE_SEED_SHIFT=k  add k to every explicit reset seed. LIBERO draws the fixture placement from the reset
@@ -23,6 +24,8 @@ Optional controls:
         policy noise on exactly the scenes of a --seed=1000 run (same body_pos/body_quat for every fixture).
     LIBERO_ASSETS_DIR=path  load LIBERO assets from this folder instead of the one hf-libero resolves,
         e.g. a copy whose floor textures had their sRGB tag removed (the look of MuJoCo < 3.3.3).
+    CAMERA_TEXTURE_LOOKS="agentview=dark,robot0_eye_in_hand=training"  render each listed camera with its own
+        texture look (see per_camera_textures.py); the looks go to RUN_META and to every reset record.
 
 Requires synchronous vector envs and one task at a time (the hooks run in this process):
     --eval.use_async_envs=false, and --env.max_parallel_tasks left at 1.
@@ -40,6 +43,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import episode_logging as el  # noqa: E402
+import per_camera_textures as pct  # noqa: E402
 
 
 def cli_value(name, default=None):
@@ -70,6 +74,8 @@ for path in (RESET_LOG, NOISE_LOG, RUN_META):
     if os.path.exists(path):
         sys.exit(f"run_lerobot_libero_logged.py: {path} already exists; use new paths for every run.")
 
+CAMERA_LOOKS = pct.install_from_env()  # before any env is built; None (nothing patched) without the variable
+
 import libero.libero as libero_pkg  # noqa: E402
 
 if ASSETS_DIR:
@@ -95,6 +101,7 @@ def write_meta(final=False):
         META["counts"] = {k: STATE[k] for k in ("explicit", "autoreset", "noise_calls")}
         META["counts"]["batches"] = STATE["batch"] + 1
         META["policy"] = policy_identity(cli_value("policy.path"))
+        META["camera_texture_looks"] = pct.describe()  # now with the plan of the last simulation
     el.write_json(RUN_META, META)
 
 
@@ -148,6 +155,8 @@ def logged_reset(self, seed=None, **kwargs):
         "cuda_rng_sha1": rng["cuda"],
         "time": round(time.time(), 3),
     }
+    if CAMERA_LOOKS:
+        record["camera_texture_looks"] = pct.episode_record(self._env.env.sim)
     STATE["reset_ix"] += 1
     RESETS.write(json.dumps(record) + "\n")
     RESETS.flush()
@@ -191,6 +200,8 @@ META.update({
                 "uncommitted_changes": el.git_dirty(lerobot_root)},
     "libero_package": os.path.dirname(os.path.abspath(libero_pkg.__file__)),
     "textures": el.texture_state(assets_in_use),
+    "camera_textures": pct.camera_texture_identity(assets_in_use),
+    "camera_texture_looks": pct.describe(),
     "seed": cli_value("seed"),
     "scene_seed_shift": SCENE_SEED_SHIFT,
     "logs": {"resets": RESET_LOG, "noise": NOISE_LOG},
