@@ -1,0 +1,243 @@
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Users of this version of Gym should be able to simply replace 'import gym' with 'import gymnasium as gym' in the vast majority of cases.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+<frozen importlib._bootstrap>:530: DeprecationWarning: the load_module() method is deprecated and slated for removal in Python 3.12; use exec_module() instead
+<frozen importlib._bootstrap>:530: DeprecationWarning: the load_module() method is deprecated and slated for removal in Python 3.12; use exec_module() instead
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:01<00:04,  1.37s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:02<00:01,  1.01it/s]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:02<00:00,  1.19it/s]Loading checkpoint shards: 100%|██████████| 4/4 [00:02<00:00,  1.67it/s]Loading checkpoint shards: 100%|██████████| 4/4 [00:02<00:00,  1.34it/s]
+<frozen importlib._bootstrap>:530: DeprecationWarning: the load_module() method is deprecated and slated for removal in Python 3.12; use exec_module() instead
+Model loaded in 47s | openvla/openvla-7b-finetuned-libero-spatial | unnorm_key=libero_spatial
+[info] using task orders [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 0 | init 0] success=True steps=101 24.5s | total 1/1 = 100.0%
+[task 0 | init 1] success=False steps=230 55.9s | total 1/2 = 50.0%
+[task 0 | init 2] success=True steps=105 25.1s | total 2/3 = 66.7%
+[task 0 | init 3] success=True steps=148 35.4s | total 3/4 = 75.0%
+[task 0 | init 4] success=True steps=83 20.2s | total 4/5 = 80.0%
+[task 0 | init 5] success=True steps=102 25.0s | total 5/6 = 83.3%
+[task 0 | init 6] success=True steps=88 21.3s | total 6/7 = 85.7%
+[task 0 | init 7] success=True steps=88 21.3s | total 7/8 = 87.5%
+[task 0 | init 8] success=True steps=93 22.2s | total 8/9 = 88.9%
+[task 0 | init 9] success=True steps=94 22.5s | total 9/10 = 90.0%
+[task 0 | init 10] success=True steps=96 23.0s | total 10/11 = 90.9%
+[task 0 | init 11] success=True steps=86 20.9s | total 11/12 = 91.7%
+[task 0 | init 12] success=True steps=100 24.8s | total 12/13 = 92.3%
+[task 0 | init 13] success=False steps=230 55.2s | total 12/14 = 85.7%
+[task 0 | init 14] success=True steps=105 25.1s | total 13/15 = 86.7%
+[task 0 | init 15] success=True steps=83 20.0s | total 14/16 = 87.5%
+[task 0 | init 16] success=False steps=230 55.5s | total 14/17 = 82.4%
+[task 0 | init 17] success=True steps=76 18.5s | total 15/18 = 83.3%
+[task 0 | init 18] success=True steps=99 24.6s | total 16/19 = 84.2%
+[task 0 | init 19] success=False steps=230 56.0s | total 16/20 = 80.0%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 1 | init 0] success=True steps=120 28.7s | total 17/21 = 81.0%
+[task 1 | init 1] success=True steps=114 27.3s | total 18/22 = 81.8%
+[task 1 | init 2] success=True steps=138 34.3s | total 19/23 = 82.6%
+[task 1 | init 3] success=True steps=135 32.7s | total 20/24 = 83.3%
+[task 1 | init 4] success=False steps=230 55.9s | total 20/25 = 80.0%
+[task 1 | init 5] success=True steps=117 28.1s | total 21/26 = 80.8%
+[task 1 | init 6] success=True steps=125 30.6s | total 22/27 = 81.5%
+[task 1 | init 7] success=False steps=230 56.2s | total 22/28 = 78.6%
+[task 1 | init 8] success=True steps=122 29.3s | total 23/29 = 79.3%
+[task 1 | init 9] success=True steps=126 30.8s | total 24/30 = 80.0%
+[task 1 | init 10] success=True steps=137 33.8s | total 25/31 = 80.6%
+[task 1 | init 11] success=True steps=104 25.0s | total 26/32 = 81.2%
+[task 1 | init 12] success=True steps=148 35.9s | total 27/33 = 81.8%
+[task 1 | init 13] success=False steps=230 55.7s | total 27/34 = 79.4%
+[task 1 | init 14] success=True steps=118 28.6s | total 28/35 = 80.0%
+[task 1 | init 15] success=True steps=120 28.8s | total 29/36 = 80.6%
+[task 1 | init 16] success=True steps=110 26.6s | total 30/37 = 81.1%
+[task 1 | init 17] success=True steps=115 27.6s | total 31/38 = 81.6%
+[task 1 | init 18] success=True steps=141 34.6s | total 32/39 = 82.1%
+[task 1 | init 19] success=True steps=135 32.9s | total 33/40 = 82.5%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 2 | init 0] success=False steps=230 56.7s | total 33/41 = 80.5%
+[task 2 | init 1] success=True steps=119 28.3s | total 34/42 = 81.0%
+[task 2 | init 2] success=False steps=230 57.4s | total 34/43 = 79.1%
+[task 2 | init 3] success=True steps=95 23.0s | total 35/44 = 79.5%
+[task 2 | init 4] success=True steps=109 26.1s | total 36/45 = 80.0%
+[task 2 | init 5] success=False steps=230 54.0s | total 36/46 = 78.3%
+[task 2 | init 6] success=True steps=109 26.3s | total 37/47 = 78.7%
+[task 2 | init 7] success=True steps=157 38.2s | total 38/48 = 79.2%
+[task 2 | init 8] success=True steps=147 35.9s | total 39/49 = 79.6%
+[task 2 | init 9] success=True steps=103 24.7s | total 40/50 = 80.0%
+[task 2 | init 10] success=True steps=109 26.1s | total 41/51 = 80.4%
+[task 2 | init 11] success=True steps=167 39.6s | total 42/52 = 80.8%
+[task 2 | init 12] success=True steps=139 33.4s | total 43/53 = 81.1%
+[task 2 | init 13] success=True steps=138 33.3s | total 44/54 = 81.5%
+[task 2 | init 14] success=True steps=107 25.4s | total 45/55 = 81.8%
+[task 2 | init 15] success=True steps=107 25.5s | total 46/56 = 82.1%
+[task 2 | init 16] success=True steps=113 27.1s | total 47/57 = 82.5%
+[task 2 | init 17] success=True steps=109 25.9s | total 48/58 = 82.8%
+[task 2 | init 18] success=True steps=141 34.1s | total 49/59 = 83.1%
+[task 2 | init 19] success=False steps=230 55.0s | total 49/60 = 81.7%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 3 | init 0] success=True steps=92 21.8s | total 50/61 = 82.0%
+[task 3 | init 1] success=True steps=114 27.4s | total 51/62 = 82.3%
+[task 3 | init 2] success=True steps=96 22.9s | total 52/63 = 82.5%
+[task 3 | init 3] success=True steps=98 23.6s | total 53/64 = 82.8%
+[task 3 | init 4] success=True steps=96 23.3s | total 54/65 = 83.1%
+[task 3 | init 5] success=True steps=93 22.5s | total 55/66 = 83.3%
+[task 3 | init 6] success=True steps=96 23.2s | total 56/67 = 83.6%
+[task 3 | init 7] success=True steps=105 25.3s | total 57/68 = 83.8%
+[task 3 | init 8] success=True steps=91 22.0s | total 58/69 = 84.1%
+[task 3 | init 9] success=True steps=98 23.6s | total 59/70 = 84.3%
+[task 3 | init 10] success=True steps=99 23.8s | total 60/71 = 84.5%
+[task 3 | init 11] success=True steps=97 23.2s | total 61/72 = 84.7%
+[task 3 | init 12] success=True steps=91 21.7s | total 62/73 = 84.9%
+[task 3 | init 13] success=True steps=95 22.7s | total 63/74 = 85.1%
+[task 3 | init 14] success=False steps=230 55.3s | total 63/75 = 84.0%
+[task 3 | init 15] success=True steps=88 21.3s | total 64/76 = 84.2%
+[task 3 | init 16] success=True steps=89 21.1s | total 65/77 = 84.4%
+[task 3 | init 17] success=True steps=93 22.5s | total 66/78 = 84.6%
+[task 3 | init 18] success=True steps=96 23.0s | total 67/79 = 84.8%
+[task 3 | init 19] success=True steps=84 19.9s | total 68/80 = 85.0%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 4 | init 0] success=True steps=140 33.4s | total 69/81 = 85.2%
+[task 4 | init 1] success=False steps=230 55.7s | total 69/82 = 84.1%
+[task 4 | init 2] success=False steps=230 55.6s | total 69/83 = 83.1%
+[task 4 | init 3] success=True steps=152 36.9s | total 70/84 = 83.3%
+[task 4 | init 4] success=True steps=165 40.0s | total 71/85 = 83.5%
+[task 4 | init 5] success=True steps=145 35.2s | total 72/86 = 83.7%
+[task 4 | init 6] success=True steps=143 34.6s | total 73/87 = 83.9%
+[task 4 | init 7] success=True steps=132 31.6s | total 74/88 = 84.1%
+[task 4 | init 8] success=True steps=122 29.5s | total 75/89 = 84.3%
+[task 4 | init 9] success=True steps=149 36.2s | total 76/90 = 84.4%
+[task 4 | init 10] success=False steps=230 56.4s | total 76/91 = 83.5%
+[task 4 | init 11] success=True steps=132 32.1s | total 77/92 = 83.7%
+[task 4 | init 12] success=True steps=145 35.1s | total 78/93 = 83.9%
+[task 4 | init 13] success=True steps=166 41.2s | total 79/94 = 84.0%
+[task 4 | init 14] success=True steps=133 33.5s | total 80/95 = 84.2%
+[task 4 | init 15] success=True steps=137 33.4s | total 81/96 = 84.4%
+[task 4 | init 16] success=False steps=230 56.1s | total 81/97 = 83.5%
+[task 4 | init 17] success=True steps=132 32.0s | total 82/98 = 83.7%
+[task 4 | init 18] success=True steps=140 34.8s | total 83/99 = 83.8%
+[task 4 | init 19] success=True steps=138 33.9s | total 84/100 = 84.0%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 5 | init 0] success=True steps=112 26.8s | total 85/101 = 84.2%
+[task 5 | init 1] success=True steps=104 25.9s | total 86/102 = 84.3%
+[task 5 | init 2] success=True steps=102 25.0s | total 87/103 = 84.5%
+[task 5 | init 3] success=True steps=101 24.8s | total 88/104 = 84.6%
+[task 5 | init 4] success=True steps=103 25.3s | total 89/105 = 84.8%
+[task 5 | init 5] success=True steps=97 23.6s | total 90/106 = 84.9%
+[task 5 | init 6] success=True steps=111 27.4s | total 91/107 = 85.0%
+[task 5 | init 7] success=True steps=105 26.2s | total 92/108 = 85.2%
+[task 5 | init 8] success=True steps=107 26.2s | total 93/109 = 85.3%
+[task 5 | init 9] success=True steps=98 23.8s | total 94/110 = 85.5%
+[task 5 | init 10] success=True steps=118 29.0s | total 95/111 = 85.6%
+[task 5 | init 11] success=True steps=96 23.5s | total 96/112 = 85.7%
+[task 5 | init 12] success=True steps=109 26.4s | total 97/113 = 85.8%
+[task 5 | init 13] success=True steps=104 25.3s | total 98/114 = 86.0%
+[task 5 | init 14] success=False steps=230 55.2s | total 98/115 = 85.2%
+[task 5 | init 15] success=True steps=108 26.0s | total 99/116 = 85.3%
+[task 5 | init 16] success=True steps=122 30.6s | total 100/117 = 85.5%
+[task 5 | init 17] success=True steps=92 22.2s | total 101/118 = 85.6%
+[task 5 | init 18] success=False steps=230 61.4s | total 101/119 = 84.9%
+[task 5 | init 19] success=False steps=230 57.6s | total 101/120 = 84.2%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 6 | init 0] success=True steps=118 28.8s | total 102/121 = 84.3%
+[task 6 | init 1] success=True steps=110 27.2s | total 103/122 = 84.4%
+[task 6 | init 2] success=True steps=106 25.9s | total 104/123 = 84.6%
+[task 6 | init 3] success=True steps=108 26.3s | total 105/124 = 84.7%
+[task 6 | init 4] success=True steps=109 29.5s | total 106/125 = 84.8%
+[task 6 | init 5] success=True steps=145 37.4s | total 107/126 = 84.9%
+[task 6 | init 6] success=True steps=118 29.6s | total 108/127 = 85.0%
+[task 6 | init 7] success=True steps=112 28.0s | total 109/128 = 85.2%
+[task 6 | init 8] success=True steps=150 36.6s | total 110/129 = 85.3%
+[task 6 | init 9] success=True steps=109 26.9s | total 111/130 = 85.4%
+[task 6 | init 10] success=True steps=119 29.8s | total 112/131 = 85.5%
+[task 6 | init 11] success=True steps=109 26.7s | total 113/132 = 85.6%
+[task 6 | init 12] success=True steps=120 29.5s | total 114/133 = 85.7%
+[task 6 | init 13] success=True steps=107 26.9s | total 115/134 = 85.8%
+[task 6 | init 14] success=True steps=180 44.7s | total 116/135 = 85.9%
+[task 6 | init 15] success=True steps=125 30.8s | total 117/136 = 86.0%
+[task 6 | init 16] success=True steps=103 24.9s | total 118/137 = 86.1%
+[task 6 | init 17] success=True steps=106 26.2s | total 119/138 = 86.2%
+[task 6 | init 18] success=True steps=113 27.2s | total 120/139 = 86.3%
+[task 6 | init 19] success=True steps=106 25.3s | total 121/140 = 86.4%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 7 | init 0] success=False steps=230 55.6s | total 121/141 = 85.8%
+[task 7 | init 1] success=False steps=230 56.6s | total 121/142 = 85.2%
+[task 7 | init 2] success=False steps=230 56.2s | total 121/143 = 84.6%
+[task 7 | init 3] success=True steps=138 33.6s | total 122/144 = 84.7%
+[task 7 | init 4] success=True steps=123 29.9s | total 123/145 = 84.8%
+[task 7 | init 5] success=True steps=113 27.7s | total 124/146 = 84.9%
+[task 7 | init 6] success=True steps=130 31.8s | total 125/147 = 85.0%
+[task 7 | init 7] success=True steps=123 29.9s | total 126/148 = 85.1%
+[task 7 | init 8] success=False steps=230 56.3s | total 126/149 = 84.6%
+[task 7 | init 9] success=False steps=230 55.8s | total 126/150 = 84.0%
+[task 7 | init 10] success=False steps=230 55.7s | total 126/151 = 83.4%
+[task 7 | init 11] success=True steps=137 33.2s | total 127/152 = 83.6%
+[task 7 | init 12] success=True steps=145 35.2s | total 128/153 = 83.7%
+[task 7 | init 13] success=False steps=230 54.7s | total 128/154 = 83.1%
+[task 7 | init 14] success=True steps=120 28.9s | total 129/155 = 83.2%
+[task 7 | init 15] success=True steps=127 30.8s | total 130/156 = 83.3%
+[task 7 | init 16] success=True steps=119 28.9s | total 131/157 = 83.4%
+[task 7 | init 17] success=False steps=230 55.4s | total 131/158 = 82.9%
+[task 7 | init 18] success=True steps=124 30.1s | total 132/159 = 83.0%
+[task 7 | init 19] success=True steps=123 29.4s | total 133/160 = 83.1%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 8 | init 0] success=True steps=124 29.2s | total 134/161 = 83.2%
+[task 8 | init 1] success=False steps=230 54.9s | total 134/162 = 82.7%
+[task 8 | init 2] success=False steps=230 55.0s | total 134/163 = 82.2%
+[task 8 | init 3] success=True steps=119 28.6s | total 135/164 = 82.3%
+[task 8 | init 4] success=False steps=230 55.7s | total 135/165 = 81.8%
+[task 8 | init 5] success=True steps=111 26.5s | total 136/166 = 81.9%
+[task 8 | init 6] success=True steps=96 23.1s | total 137/167 = 82.0%
+[task 8 | init 7] success=False steps=230 55.2s | total 137/168 = 81.5%
+[task 8 | init 8] success=True steps=127 30.5s | total 138/169 = 81.7%
+[task 8 | init 9] success=True steps=95 23.1s | total 139/170 = 81.8%
+[task 8 | init 10] success=True steps=128 30.7s | total 140/171 = 81.9%
+[task 8 | init 11] success=True steps=128 30.7s | total 141/172 = 82.0%
+[task 8 | init 12] success=True steps=143 34.5s | total 142/173 = 82.1%
+[task 8 | init 13] success=True steps=97 23.6s | total 143/174 = 82.2%
+[task 8 | init 14] success=True steps=102 24.8s | total 144/175 = 82.3%
+[task 8 | init 15] success=True steps=97 23.2s | total 145/176 = 82.4%
+[task 8 | init 16] success=True steps=113 27.1s | total 146/177 = 82.5%
+[task 8 | init 17] success=False steps=230 56.1s | total 146/178 = 82.0%
+[task 8 | init 18] success=True steps=100 23.8s | total 147/179 = 82.1%
+[task 8 | init 19] success=True steps=107 25.8s | total 148/180 = 82.2%
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[Warning]: datasets path /workspace/LIBERO/libero/libero/../datasets does not exist!
+[task 9 | init 0] success=True steps=118 28.0s | total 149/181 = 82.3%
+[task 9 | init 1] success=True steps=144 34.5s | total 150/182 = 82.4%
+[task 9 | init 2] success=True steps=168 40.5s | total 151/183 = 82.5%
+[task 9 | init 3] success=True steps=131 31.9s | total 152/184 = 82.6%
+[task 9 | init 4] success=True steps=135 32.7s | total 153/185 = 82.7%
+[task 9 | init 5] success=False steps=230 55.5s | total 153/186 = 82.3%
+[task 9 | init 6] success=True steps=139 33.5s | total 154/187 = 82.4%
+[task 9 | init 7] success=False steps=230 56.1s | total 154/188 = 81.9%
+[task 9 | init 8] success=True steps=135 33.0s | total 155/189 = 82.0%
+[task 9 | init 9] success=True steps=129 31.1s | total 156/190 = 82.1%
+[task 9 | init 10] success=True steps=131 31.5s | total 157/191 = 82.2%
+[task 9 | init 11] success=False steps=230 56.0s | total 157/192 = 81.8%
+[task 9 | init 12] success=False steps=230 56.2s | total 157/193 = 81.3%
+[task 9 | init 13] success=True steps=139 33.7s | total 158/194 = 81.4%
+[task 9 | init 14] success=False steps=230 55.7s | total 158/195 = 81.0%
+[task 9 | init 15] success=False steps=230 56.1s | total 158/196 = 80.6%
+[task 9 | init 16] success=True steps=119 29.8s | total 159/197 = 80.7%
+[task 9 | init 17] success=True steps=124 30.3s | total 160/198 = 80.8%
+[task 9 | init 18] success=True steps=126 30.6s | total 161/199 = 80.9%
+[task 9 | init 19] success=False steps=230 57.1s | total 161/200 = 80.5%
+
+=== RESULTS ===
+task 0: 16/20
+task 1: 17/20
+task 2: 16/20
+task 3: 19/20
+task 4: 16/20
+task 5: 17/20
+task 6: 20/20
+task 7: 12/20
+task 8: 15/20
+task 9: 13/20
+SR libero_spatial: 80.5% (161/200) | CI95 Wilson [74.5, 85.4] | paper OpenVLA Spatial 84.7
