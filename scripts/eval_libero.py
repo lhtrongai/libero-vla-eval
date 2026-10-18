@@ -1,6 +1,10 @@
 """Evaluate OpenVLA-7B on one LIBERO suite, following openvla/experiments/robot/libero/run_libero_eval.py.
-Writes one JSON line per episode to episodes.jsonl; re-running the same command skips tasks already completed.
-Verified 2026-09-27: libero_spatial, inits 0-19, MuJoCo 3.3.7 -> 161/200 = 80.5% (paper: 84.7%)."""
+Writes one JSON line per episode to episodes.jsonl. Re-running the same command skips completed tasks and reruns a
+task that was cut off from its first episode (see the resume note below).
+The 200-episode reproduction (libero_spatial, inits 0-19, MuJoCo 3.3.7, 161/200 = 80.5%, paper 84.7%) was produced on
+2026-09-27 by an earlier revision of this script that was not kept; this revision adds version fields to
+summary.json and changes some log lines. That run's per-episode outcomes are identical, 200 of 200, to OpenVLA's
+original evaluation script on the same episodes (results/openvla-7b/libero_spatial_states_0-19, inits 0-19)."""
 import os, sys, time, json, random, argparse, traceback, warnings
 os.environ["MUJOCO_GL"] = "egl"
 os.environ["LIBERO_CONFIG_PATH"] = "/workspace/.libero"
@@ -143,11 +147,27 @@ print(f"Model loaded in {time.time()-t0:.0f}s | {CKPT} | unnorm_key={UNNORM_KEY}
 # ---------- Run: one env per task (as in the official script), inits init_start..init_end-1 ----------
 os.makedirs(f"{args.out}/videos", exist_ok=True)
 res_path = f"{args.out}/episodes.jsonl"
-done_eps = {}
-if os.path.exists(res_path):
-    for line in open(res_path):
-        r = json.loads(line); done_eps[(r["task_id"], r["init"])] = r
 eps = list(range(args.init_start, args.init_end))
+
+# Resume per task, never per episode. Each task gets a fresh env seeded once (env.seed(0)), and LIBERO samples
+# the fixture placement at every env.reset() from that RNG, so an episode only sees the same scene as in an
+# uninterrupted run when all episodes of its task run in order from the first one. A task that was cut off is
+# therefore rerun from its first episode, and its partial rows are removed first, so episodes.jsonl never holds
+# two rows for one episode. Rows of other init ranges are kept untouched.
+rows_on_disk = [json.loads(line) for line in open(res_path)] if os.path.exists(res_path) else []
+done_eps = {}
+for r in rows_on_disk:
+    done_eps[(r["task_id"], r["init"])] = r  # a duplicate from an older version of this script: the last row wins
+complete = {t for t in {r["task_id"] for r in rows_on_disk} if all((t, e) in done_eps for e in eps)}
+kept = [r for r in done_eps.values() if r["task_id"] in complete or r["init"] not in eps]
+if len(kept) != len(rows_on_disk):
+    dropped = sorted({r["task_id"] for r in rows_on_disk if r["task_id"] not in complete and r["init"] in eps})
+    print(f"[resume] removing {len(rows_on_disk) - len(kept)} rows (partial tasks {dropped} and duplicates); "
+          f"those tasks rerun from their first episode", flush=True)
+    with open(res_path + ".tmp", "w") as f:
+        f.writelines(json.dumps(r) + "\n" for r in kept)
+    os.replace(res_path + ".tmp", res_path)
+    done_eps = {(r["task_id"], r["init"]): r for r in kept}
 
 suite = benchmark.get_benchmark_dict()[args.suite]()
 t_all = time.time()
