@@ -20,6 +20,18 @@ Arms (ARM=...):
   homing        as_is, then before the policy sees anything the arm is driven back to the no_shift start pose
                 (pc, Rc) by the robot's own controller (proportional end-effector commands, gripper open),
                 then settled. Not counted in the policy's step budget. Residual errors are logged.
+  long_settle   as_is with 50 settle steps instead of 10. Pre-registration (vla-robustness efda9ca, section
+                11.1.7): "as is, with 50 settle steps".
+  homed_shifted_state  homing, then every observation reports p + (p0 - pc) and (R0 Rc^T) R, with p0, R0 the
+                as-is start pose measured before homing. Section 11.1.7: "homing; then the same offset added to
+                the state at every step, so the policy receives the as-is state while the arm sits at the
+                canonical pose".
+The other arms' definitions in section 11.1.7: no_shift "start-pose offset set to zero (default robot)";
+as_is "the variant as LIBERO-Plus defines it, 10 settle steps"; debias_state "as is; the start-pose offset
+subtracted from the position and orientation in the state, at every step"; homing "as is; the arm driven back
+to the no-shift start pose by its own controller (gripper open), then 10 settle steps". The policy's step
+budget does not include homing steps here; the counted result of sections 11.1.7 and 11.2.5 is computed from
+the logged success_step and homing_steps.
 
 Environment variables (besides those of run_lerobot_libero_logged.py: RESET_LOG required):
   LIBERO_PLUS_ROOT   LIBERO-Plus checkout (default /workspace/LIBERO-plus). Loaded as the `libero` package even
@@ -55,9 +67,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
 sys.path.insert(0, HERE)
 from task_names import base_language, split_name  # noqa: E402
+from rotation import signed_like  # noqa: E402
 
 ARM = os.environ.get("ARM", "as_is")
-ARMS = ("as_is", "no_shift", "debias_state", "homing")
+ARMS = ("as_is", "no_shift", "debias_state", "homing", "long_settle", "homed_shifted_state")
+SETTLE_STEPS = 50 if ARM == "long_settle" else 10  # section 11.1.7
+SCORING_BUDGET = {"libero_spatial": 220}  # section 11.2.8: LeRobot runs 280 steps, scored by cutting at 220
+EXPECT_N_ACTION_STEPS = os.environ.get("EXPECT_N_ACTION_STEPS")  # operating executed-actions value (11.1.6)
 if ARM not in ARMS:
     sys.exit(f"run_lerobot_variants.py: ARM must be one of {ARMS}, got {ARM!r}.")
 STRIP_SUFFIX = os.environ.get("STRIP_SUFFIX", "1") == "1"
@@ -87,6 +103,12 @@ if batch_size <= 0 or n_episodes != batch_size:
              "variants is one batch, played once).")
 if cli_value("env.type") != "libero_plus":
     sys.exit("run_lerobot_variants.py: pass --env.type=libero_plus.")
+N_ACTION_STEPS = cli_value("policy.n_action_steps")
+if EXPECT_N_ACTION_STEPS is not None and N_ACTION_STEPS != EXPECT_N_ACTION_STEPS:
+    sys.exit(f"run_lerobot_variants.py: --policy.n_action_steps={N_ACTION_STEPS}, expected {EXPECT_N_ACTION_STEPS} "
+             "(EXPECT_N_ACTION_STEPS); a release default would otherwise run silently.")
+if cli_value("env.episode_length") is not None:
+    sys.exit("run_lerobot_variants.py: keep LeRobot's step budget (280 on LIBERO-Spatial); do not pass --env.episode_length.")
 
 # --- Load LIBERO-Plus as the `libero` package. Its top folder has no __init__.py (namespace package), so a
 # regular `libero` package from hf-libero in site-packages would be imported instead even with PYTHONPATH set.
@@ -232,7 +254,11 @@ class VariantEnv(libero_env.LiberoEnv):
         self.initstate_code = int(match.group(1)) if match else None
         if arm == "no_shift":
             self._task_bddl_file = INITSTATE_RE.sub("_initstate_0", self._task_bddl_file)
+        if self.num_steps_wait != 10:
+            raise ValueError(f"run_lerobot_variants.py: expected LeRobot's default of 10 settle steps, got {self.num_steps_wait}")
+        self.num_steps_wait = SETTLE_STEPS  # LiberoEnv.reset steps the no-op action this many times
         self._debias = None
+        self._shift = None
         self._episode = None
 
     # -- canonical start pose (no_shift arm of the same base task) -------------------------------------
@@ -258,9 +284,19 @@ class VariantEnv(libero_env.LiberoEnv):
         if self._debias is not None and "robot_state" in obs:
             eef = obs["robot_state"]["eef"]
             dp, dr = self._debias
-            rot = dr.inv() * Rotation.from_quat(eef["quat"])
+            q_raw = np.asarray(eef["quat"], dtype=np.float64)
+            rot = dr.inv() * Rotation.from_quat(q_raw)
             eef["pos"] = (np.asarray(eef["pos"]) - dp).astype(np.asarray(eef["pos"]).dtype)
-            eef["quat"] = rot.as_quat().astype(np.asarray(eef["quat"]).dtype)
+            # keep the raw quaternion's sign: the state's axis-angle formula depends on it (rotation.signed_like)
+            eef["quat"] = signed_like(rot.as_quat(), q_raw).astype(np.asarray(eef["quat"]).dtype)
+            eef["mat"] = rot.as_matrix()
+        if self._shift is not None and "robot_state" in obs:  # homed_shifted_state: p + dp, dR R
+            eef = obs["robot_state"]["eef"]
+            dp, dr = self._shift
+            q_raw = np.asarray(eef["quat"], dtype=np.float64)
+            rot = dr * Rotation.from_quat(q_raw)
+            eef["pos"] = (np.asarray(eef["pos"]) + dp).astype(np.asarray(eef["pos"]).dtype)
+            eef["quat"] = signed_like(rot.as_quat(), q_raw).astype(np.asarray(eef["quat"]).dtype)
             eef["mat"] = rot.as_matrix()
         return obs
 
@@ -287,6 +323,9 @@ class VariantEnv(libero_env.LiberoEnv):
             "homing_pos_err_m": float(np.linalg.norm(target["pos"] - pos)),
             "homing_rot_err_rad": float(np.linalg.norm((target["rot"] * rot.inv()).as_rotvec())),
             "homing_joint_dist_rad": float(np.linalg.norm(target["joints"] - robot_joints(problem))),
+            "pose_after_homing": {"pos": pos.round(6).tolist(), "quat": np.asarray(
+                problem._get_observations()["robot0_eef_quat"], dtype=float).round(8).tolist()},  # raw sign
+            "homing_done_flag": False,
         }
 
     def reset(self, seed=None, **kwargs):
@@ -295,6 +334,7 @@ class VariantEnv(libero_env.LiberoEnv):
             write_episode(OPEN_EPISODES.pop(id(self), self._episode))
             self._episode = None
         self._debias = None
+        self._shift = None
         observation, info = super().reset(seed=seed, **kwargs)
         if not explicit:
             return observation, info
@@ -305,19 +345,30 @@ class VariantEnv(libero_env.LiberoEnv):
             "initstate_code": self.initstate_code, "arm": self.arm, "sub_env": self.episode_index, "seed": seed,
             "instruction": self.task_description, "instruction_raw": self.raw_language,
             "start_eef_pos": pos0.round(5).tolist(), "start_joints": robot_joints(problem).round(5).tolist(),
-            "success": False, "success_step": None, "steps": 0,
+            "success": False, "success_step": None, "steps": 0, "settle_steps": self.num_steps_wait,
+            "homing_steps": 0, "max_episode_steps": getattr(self, "_max_episode_steps", None),
         }
         canon = self._canonical(seed)
+        record["start_eef_quat"] = rot0.as_quat().round(6).tolist()
+        record["start_eef_quat_raw"] = np.asarray(problem._get_observations()["robot0_eef_quat"], dtype=float).round(8).tolist()
+        record["canonical_eef_pos"] = canon["pos"].round(6).tolist()
+        record["canonical_eef_quat"] = canon["rot"].as_quat().round(6).tolist()
         record["offset_pos_m"] = float(np.linalg.norm(pos0 - canon["pos"]))
         record["offset_rot_rad"] = float(np.linalg.norm((rot0 * canon["rot"].inv()).as_rotvec()))
         record["offset_joint_rad"] = float(np.linalg.norm(robot_joints(problem) - canon["joints"]))
         if self.arm == "debias_state":
             self._debias = (pos0 - canon["pos"], rot0 * canon["rot"].inv())
             observation = self._format_raw_obs(problem._get_observations())
-        elif self.arm == "homing":
+        elif self.arm in ("homing", "homed_shifted_state"):
             raw, stats = self._home(canon)
             record.update(stats)
+            if self.arm == "homed_shifted_state":
+                self._shift = (pos0 - canon["pos"], rot0 * canon["rot"].inv())
             observation = self._format_raw_obs(raw if raw is not None else problem._get_observations())
+        state = observation.get("robot_state", {}).get("eef", {}) if isinstance(observation, dict) else {}
+        if "pos" in state:  # the state the policy receives first, after the arm's intervention
+            record["first_policy_state"] = {"pos": np.asarray(state["pos"], dtype=float).round(6).tolist(),
+                                            "quat": np.asarray(state["quat"], dtype=float).round(6).tolist()}
         self._episode = record
         OPEN_EPISODES[id(self)] = record
         return observation, info
@@ -392,7 +443,11 @@ logged.META.update({
                  "strip_suffix": STRIP_SUFFIX, "libero_plus_root": LP_ROOT,
                  "libero_plus_commit": logged.el.git_commit(LP_ROOT),
                  "homing": {"max_steps": HOMING_MAX_STEPS, "pos_tol": HOMING_POS_TOL, "rot_tol": HOMING_ROT_TOL,
-                            "settle": HOMING_SETTLE} if ARM == "homing" else None,
+                            "settle": HOMING_SETTLE} if ARM in ("homing", "homed_shifted_state") else None,
+                 "settle_steps": SETTLE_STEPS,
+                 "executed_actions": N_ACTION_STEPS, "expected_executed_actions": EXPECT_N_ACTION_STEPS,
+                 "run_step_budget": "LeRobot TASK_SUITE_MAX_STEPS (280 on libero_spatial), no --env.episode_length",
+                 "scoring_step_budget": SCORING_BUDGET,
                  "episodes_log": EPISODES_LOG},
 })
 logged.write_meta()
