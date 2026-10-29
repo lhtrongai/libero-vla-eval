@@ -1,0 +1,390 @@
+{
+  "versions": {
+    "mujoco": "3.3.7",
+    "robosuite": "1.4.1",
+    "numpy": "1.26.4"
+  },
+  "suite": "libero_spatial",
+  "seed": 20260721,
+  "n_states": 25,
+  "settle_steps": 10,
+  "R_c_matrix": [
+    [
+      0.9983732043,
+      -0.0002136428,
+      -0.0570166572
+    ],
+    [
+      -0.0001996631,
+      -0.9999999486,
+      0.0002508838
+    ],
+    [
+      -0.0570167079,
+      -0.0002390915,
+      -0.9983731957
+    ]
+  ],
+  "R_c_quat_xyzw": [
+    -0.9995932108,
+    0.0001033685,
+    0.0285199429,
+    0.0001225437
+  ],
+  "distances_to_R_c_rad": [
+    0.001498,
+    0.002721,
+    0.00228,
+    0.00361,
+    0.001704,
+    0.001865,
+    0.001792,
+    0.002703,
+    0.000761,
+    0.002362,
+    0.001114,
+    0.002492,
+    0.001796,
+    0.001226,
+    0.001702,
+    0.002659,
+    0.002767,
+    0.002184,
+    0.001434,
+    0.001708,
+    0.000761,
+    0.001946,
+    0.001063,
+    0.001123,
+    0.001904
+  ],
+  "states": [
+    {
+      "pool_index": 118,
+      "task_id": 2,
+      "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+      "state_index": 18,
+      "state_sha1": "80e22ac5e23dfc014255899c0890a6227edfa88b",
+      "eef_quat": [
+        0.99958153,
+        0.00050623,
+        -0.02892093,
+        -0.00029022
+      ]
+    },
+    {
+      "pool_index": 204,
+      "task_id": 4,
+      "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+      "state_index": 4,
+      "state_sha1": "fb017587d2f7b72a354bebafb157152723a0f4f4",
+      "eef_quat": [
+        0.9995779,
+        0.00110179,
+        -0.02903002,
+        0.00024978
+      ]
+    },
+    {
+      "pool_index": 404,
+      "task_id": 8,
+      "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+      "state_index": 4,
+      "state_sha1": "120b6324e9c54144d34d94c69a03cb47e1cbba03",
+      "eef_quat": [
+        0.9996167,
+        -0.00085238,
+        -0.02767062,
+        -0.00025066
+      ]
+    },
+    {
+      "pool_index": 303,
+      "task_id": 6,
+      "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+      "state_index": 3,
+      "state_sha1": "822c2f6d94631bba8b07f152814d502562cd9306",
+      "eef_quat": [
+        0.99958,
+        -0.00180896,
+        -0.02891776,
+        -0.00055879
+      ]
+    },
+    {
+      "pool_index": 389,
+      "task_id": 7,
+      "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+      "state_index": 39,
+      "state_sha1": "fac3adb9ca53ce75e188db4572c586fff7ab1c58",
+      "eef_quat": [
+        0.99957434,
+        -0.00065591,
+        -0.02916651,
+        -0.0001656
+      ]
+    },
+    {
+      "pool_index": 266,
+      "task_id": 5,
+      "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 16,
+      "state_sha1": "b639b97f3dbed723984f95ef852b8b032969ad31",
+      "eef_quat": [
+        0.9996171,
+        -0.00047609,
+        -0.02766623,
+        -9.068e-05
+      ]
+    },
+    {
+      "pool_index": 393,
+      "task_id": 7,
+      "task": "pick_up_the_black_bowl_on_the_stove_and_place_it_on_the_plate",
+      "state_index": 43,
+      "state_sha1": "c316c55636f1ed8bdcf6409440f24a7188cb54cc",
+      "eef_quat": [
+        0.99957996,
+        -0.00086851,
+        -0.028967,
+        -0.00025549
+      ]
+    },
+    {
+      "pool_index": 346,
+      "task_id": 6,
+      "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+      "state_index": 46,
+      "state_sha1": "3cc85e84697721a9509db85435a23d13b07e584a",
+      "eef_quat": [
+        0.999615,
+        0.00093012,
+        -0.02772956,
+        0.00024229
+      ]
+    },
+    {
+      "pool_index": 85,
+      "task_id": 1,
+      "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 35,
+      "state_sha1": "f030a28554767f11f17322800ea34fe7e97b4e14",
+      "eef_quat": [
+        0.99959717,
+        -0.00045347,
+        -0.02837774,
+        -7.827e-05
+      ]
+    },
+    {
+      "pool_index": 80,
+      "task_id": 1,
+      "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 30,
+      "state_sha1": "b7073a797383662d68810fc210d2300097b80a19",
+      "eef_quat": [
+        0.99957481,
+        0.00086269,
+        -0.02914505,
+        0.00014253
+      ]
+    },
+    {
+      "pool_index": 334,
+      "task_id": 6,
+      "task": "pick_up_the_black_bowl_next_to_the_cookie_box_and_place_it_on_the_plate",
+      "state_index": 34,
+      "state_sha1": "03392ebc4338d1fc751323d75376d8d545d3c4ca",
+      "eef_quat": [
+        0.99958056,
+        -0.00044062,
+        -0.02895635,
+        -0.00019833
+      ]
+    },
+    {
+      "pool_index": 436,
+      "task_id": 8,
+      "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+      "state_index": 36,
+      "state_sha1": "140376b4043ff7bee6bd1b97758573ddc55a8020",
+      "eef_quat": [
+        0.99957878,
+        0.00099499,
+        -0.02900406,
+        0.00021103
+      ]
+    },
+    {
+      "pool_index": 418,
+      "task_id": 8,
+      "task": "pick_up_the_black_bowl_next_to_the_plate_and_place_it_on_the_plate",
+      "state_index": 18,
+      "state_sha1": "f6cbd11ad15ed6d36b8fec7c3bd7a6e89211f3ae",
+      "eef_quat": [
+        0.99961171,
+        -0.00069462,
+        -0.02785481,
+        -0.00023958
+      ]
+    },
+    {
+      "pool_index": 185,
+      "task_id": 3,
+      "task": "pick_up_the_black_bowl_on_the_cookie_box_and_place_it_on_the_plate",
+      "state_index": 35,
+      "state_sha1": "ca99e2db0c6c09c37b696d3d624a9951f7109b4c",
+      "eef_quat": [
+        0.99957967,
+        -0.00011395,
+        -0.02898949,
+        0.00027136
+      ]
+    },
+    {
+      "pool_index": 132,
+      "task_id": 2,
+      "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+      "state_index": 32,
+      "state_sha1": "edc8dfe548b9c27a5cc04744619aeb809c68a918",
+      "eef_quat": [
+        0.99958057,
+        0.00061796,
+        -0.02895226,
+        -0.00025171
+      ]
+    },
+    {
+      "pool_index": 66,
+      "task_id": 1,
+      "task": "pick_up_the_black_bowl_next_to_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 16,
+      "state_sha1": "ac202564c282b8b06556ade524042584815efc35",
+      "eef_quat": [
+        0.99961655,
+        0.00092042,
+        -0.02767485,
+        -5.743e-05
+      ]
+    },
+    {
+      "pool_index": 123,
+      "task_id": 2,
+      "task": "pick_up_the_black_bowl_from_table_center_and_place_it_on_the_plate",
+      "state_index": 23,
+      "state_sha1": "bd25f585cfca2a8096393112434ba262573ba74e",
+      "eef_quat": [
+        0.99956691,
+        -0.00116016,
+        -0.02940391,
+        -0.00024316
+      ]
+    },
+    {
+      "pool_index": 212,
+      "task_id": 4,
+      "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+      "state_index": 12,
+      "state_sha1": "8cdc89daec6c1d553f827131dd2b88b0a881038e",
+      "eef_quat": [
+        0.99961778,
+        0.00052325,
+        -0.02763938,
+        -0.00027538
+      ]
+    },
+    {
+      "pool_index": 32,
+      "task_id": 0,
+      "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 32,
+      "state_sha1": "a5f668fd8f423739e692814eaef0a0c32313e3e0",
+      "eef_quat": [
+        0.99960598,
+        -0.00047274,
+        -0.0280639,
+        0.00028921
+      ]
+    },
+    {
+      "pool_index": 8,
+      "task_id": 0,
+      "task": "pick_up_the_black_bowl_between_the_plate_and_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 8,
+      "state_sha1": "d9107c6a9d584a30c3bc47d4e69504c92482bb84",
+      "eef_quat": [
+        0.99957569,
+        -0.00070769,
+        -0.02911875,
+        -0.00019309
+      ]
+    },
+    {
+      "pool_index": 494,
+      "task_id": 9,
+      "task": "pick_up_the_black_bowl_on_the_wooden_cabinet_and_place_it_on_the_plate",
+      "state_index": 44,
+      "state_sha1": "fc90bf724f77290f4edb80fe1c5dc925ac3e1821",
+      "eef_quat": [
+        0.99958522,
+        -0.00020115,
+        -0.02879592,
+        -0.00036577
+      ]
+    },
+    {
+      "pool_index": 227,
+      "task_id": 4,
+      "task": "pick_up_the_black_bowl_in_the_top_drawer_of_the_wooden_cabinet_and_place_it_on_the_plate",
+      "state_index": 27,
+      "state_sha1": "6b7b0ee3681415dafc6248c0c37a3e2e09faa2fe",
+      "eef_quat": [
+        0.99961191,
+        0.00055011,
+        -0.02784923,
+        -0.00038579
+      ]
+    },
+    {
+      "pool_index": 296,
+      "task_id": 5,
+      "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 46,
+      "state_sha1": "8c98e553f144a3a93a6c593127898e9d8e7ad9cd",
+      "eef_quat": [
+        0.99959419,
+        -4.044e-05,
+        -0.02847875,
+        -0.00064858
+      ]
+    },
+    {
+      "pool_index": 273,
+      "task_id": 5,
+      "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 23,
+      "state_sha1": "a7a4e8f40ae4539e44d97df230cbab1cababbbca",
+      "eef_quat": [
+        0.99958149,
+        -0.00046094,
+        -0.02892334,
+        -0.00027851
+      ]
+    },
+    {
+      "pool_index": 282,
+      "task_id": 5,
+      "task": "pick_up_the_black_bowl_on_the_ramekin_and_place_it_on_the_plate",
+      "state_index": 32,
+      "state_sha1": "ce6cac2a91607242f9557de80cf0eda163f3054a",
+      "eef_quat": [
+        0.99961615,
+        -0.00018413,
+        -0.02770178,
+        0.00035725
+      ]
+    }
+  ],
+  "libero_package": "/workspace/LIBERO/libero/libero",
+  "libero_commit": "8f1084e3132a39270c3a13ebe37270a43ece2a01"
+}
