@@ -22,6 +22,10 @@ Checks, per episode (tolerances in metres and radians):
                  receives moves by less than 1.5 rad from the raw state (a sign flip near pi moves it by
                  about 2 pi); untransformed arms reproduce the raw 8-dimensional state exactly.
   scripted runs  policy_steps equals the step budget (no-op actions never succeed early).
+  Cosmos-Policy  (run_cosmos_variants.py, 9-dimensional state with the raw quaternion) untransformed arms
+                 reproduce the raw 9-dimensional state; the gripper entries are never changed; the identity
+                 control (state transform with a zero offset) changes the state by less than 1e-9.
+                 First-query-only runs record no policy steps and no success.
 
 Usage: python libero_plus/check_arm_mechanics.py ARM=DIR [ARM=DIR ...] [--yan-shen-calibration FILE]
 """
@@ -125,6 +129,14 @@ def main():
                     check(np.abs(a8 - s8).max() < 1e-6, f"{arm} {v}: 8-d state differs from the raw state")
                 elif arm in ("debias_state", "yan_shen"):
                     check(np.linalg.norm(a8[3:6] - s8[3:6]) < 1.5, f"{arm} {v}: axis-angle jumped (sign flip?)")
+            if "first_state9" in r and "start_state9" in r:  # Cosmos-Policy runner: raw quaternion in the state
+                a9, s9 = np.array(r["first_state9"]), np.array(r["start_state9"])
+                if arm in ("no_shift", "as_is", "long_settle"):
+                    check(np.abs(a9 - s9).max() < 1e-6, f"{arm} {v}: 9-d state differs from the raw state")
+                check(np.array_equal(a9[:2], s9[:2]) or arm.startswith("hom"), f"{arm} {v}: gripper state changed")
+            if "identity_state9_maxabs" in r:
+                check(r["identity_state9_maxabs"] < 1e-9,
+                      f"{arm} {v}: identity control (zero offset) changed the state by {r['identity_state9_maxabs']:.2e}")
             if "policy_steps" in r and r.get("dry_run", True):
                 check(r["policy_steps"] in (r.get("step_budget"), None), f"{arm} {v}: policy_steps {r['policy_steps']}")
         offs = [r["offset_pos_m"] for r in rows]
