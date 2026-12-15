@@ -5,9 +5,9 @@ Pre-registration: vla-robustness, preregistration/hypotheses_and_decision_rules.
 code), 11.2.8 (step budget 220 on LIBERO-Plus Spatial) and 11.3.4 (precondition and scope). The original
 OpenVLA-OFT evaluation script (experiments/robot/libero/run_libero_eval.py) is imported and never edited; this
 wrapper replaces only names that script imported (benchmark.get_benchmark_dict, get_libero_env,
-save_rollout_video). The arms act on the environment the script sees, between the settle steps and the
-policy's first query, and on the state entries of the observations the policy receives. Images, actions,
-physics and the policy are untouched.
+save_rollout_video and, when a query is logged or checked, get_action). The arms act on the environment the
+script sees, between the settle steps and the policy's first query, and on the state entries of the
+observations the policy receives. Images, actions, physics and the policy are untouched.
 
 Arms (ARM=...). The quoted line is the definition in section 11.1.7 of the pre-registration:
   no_shift             "start-pose offset set to zero (default robot)"
@@ -69,7 +69,18 @@ Environment variables:
   HOMING_MAX_STEPS (60), HOMING_POS_TOL (0.002 m), HOMING_ROT_TOL (0.02 rad), HOMING_SETTLE (10).
   DRY_RUN_POLICY=scripted  load no model and play the no-op action at every policy step (for checking the
                  runner on arm mechanics only; never for a registered cell, and recorded in run_meta.json).
-  LP_LIMIT_PER_BASE  with DRY_RUN_POLICY only: keep the first n variants of each chosen base task.
+  LP_LIMIT_PER_BASE  with DRY_RUN_POLICY only: keep the first n variants of each chosen base task. ENV_SEED sets it to 2,
+                 the two variants of lowest index of each base task (11.9.5).
+  STRIP_SUFFIX   1 (default): the instruction suffix is removed (11.1.7). 0 keeps the LIBERO-Plus text: the validity
+                 cell of version 1.10, section 11.9.6 (ARM=as_is only).
+  STEP_LOG, STATE_CHECK, ENV_SEED, IDENTITY_CHECK, STATE_INPUT_CHECK  measurements of version 1.10, sections 11.8.4
+                 and 11.9.3 to 11.9.5, defined in instrumentation.py; all off by default. STEP_LOG writes
+                 OUT_DIR/steps/<order>_<variant>.npz. IDENTITY_CHECK plays clean LIBERO-Spatial (20 episodes; the
+                 `libero` package must then be the original one, ARM unset and --num_trials_per_task 2) and writes
+                 the executed actions to OUT_DIR/actions/. STATE_INPUT_CHECK writes OUT_DIR/summary.json and
+                 chunks.npz and plays no episode.
+Every record holds env_seed (0 unless ENV_SEED is set) and eef_dist_first20_m, the mean distance of the end effector
+from the no-shift start pose after each of the first 20 policy steps (11.8.4).
 A cell whose episodes raised an error or ended before the step budget without success is marked invalid
 (CELL_INVALID file, non-zero exit) and is rerun in full.
 
@@ -92,9 +103,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts"))
-from rotation import Rotation, geodesic  # noqa: E402
+from rotation import Rotation, geodesic, signed_like  # noqa: E402
 from task_names import base_language, split_name  # noqa: E402
 import episode_logging as el  # noqa: E402
+import instrumentation as ins  # noqa: E402
 import per_camera_textures as pct  # noqa: E402
 
 ARM_DEFINITIONS = {  # pre-registration section 11.1.7, table "Arms, per model"
@@ -118,8 +130,11 @@ YS_GATE_TAU = 0.07         # Yan and Shen, Section 3.5; logged only, see the gat
 DUMMY = [0, 0, 0, 0, 0, 0, -1]
 INITSTATE_RE = re.compile(r"_initstate_(\d+)")
 
-ARM = os.environ.get("ARM")
-if ARM not in ARM_DEFINITIONS:
+OPT = ins.options("run_oft_variants.py")
+ins.check_arm("run_oft_variants.py", OPT, os.environ.get("ARM"))
+CLEAN = bool(OPT.identity)  # clean LIBERO-Spatial instead of the 350 variants (identity check, 11.9.3)
+ARM = "clean" if CLEAN else os.environ.get("ARM")
+if ARM not in ARM_DEFINITIONS and not CLEAN:
     sys.exit(f"run_oft_variants.py: ARM must be one of {list(ARM_DEFINITIONS)}, got {ARM!r}")
 OUT_DIR = os.path.abspath(os.environ["OUT_DIR"])
 BASE_TASKS = os.environ.get("BASE_TASKS")
@@ -130,9 +145,10 @@ HOMING_SETTLE = int(os.environ.get("HOMING_SETTLE", "10"))
 DRY_RUN = os.environ.get("DRY_RUN_POLICY", "")
 if DRY_RUN not in ("", "scripted"):
     sys.exit("run_oft_variants.py: DRY_RUN_POLICY must be empty or 'scripted'")
-LIMIT = int(os.environ.get("LP_LIMIT_PER_BASE", "0"))
-if LIMIT and not DRY_RUN:
-    sys.exit("run_oft_variants.py: LP_LIMIT_PER_BASE is for runner checks only (needs DRY_RUN_POLICY=scripted)")
+STRIP_SUFFIX = os.environ.get("STRIP_SUFFIX", "1") == "1"
+if not STRIP_SUFFIX and ARM != "as_is":
+    sys.exit("run_oft_variants.py: STRIP_SUFFIX=0 is the validity cell of section 11.9.6 (ARM=as_is only)")
+LIMIT = ins.variants_per_base("run_oft_variants.py", OPT, DRY_RUN)
 if not DRY_RUN and (HOMING_MAX_STEPS, HOMING_POS_TOL, HOMING_ROT_TOL, HOMING_SETTLE) != (60, 0.002, 0.02, 10):
     sys.exit("run_oft_variants.py: homing parameters differ from the registered runner (60, 0.002, 0.02, 10)")
 
@@ -146,9 +162,11 @@ parser.add_argument("--initial_states_path", default="DEFAULT")
 parser.add_argument("--seed", default="7")
 args, _ = parser.parse_known_args()
 WANT_SETTLE = SETTLE.get(ARM, 10)
+WANT_TRIALS = ins.CLEAN_STATES if CLEAN else 1
 for ok, msg in (
         (args.task_suite_name == SUITE, f"--task_suite_name must be {SUITE}"),
-        (args.num_trials_per_task == 1, "--num_trials_per_task must be 1 (one rollout per variant, state 0)"),
+        (args.num_trials_per_task == WANT_TRIALS, f"--num_trials_per_task must be {WANT_TRIALS}"
+         + (" (stored states 0 and 1, 11.9.3)" if CLEAN else " (one rollout per variant, state 0)")),
         (args.num_steps_wait == WANT_SETTLE, f"ARM={ARM} needs --num_steps_wait {WANT_SETTLE}"),
         (args.num_open_loop_steps == EXECUTED_ACTIONS, f"--num_open_loop_steps must be {EXECUTED_ACTIONS}"),
         (args.initial_states_path == "DEFAULT", "--initial_states_path must be DEFAULT")):
@@ -157,12 +175,16 @@ for ok, msg in (
 
 # --- LIBERO-Plus as the `libero` package (its top folder has no __init__.py: a namespace package) ----------
 LP_ROOT = os.environ.get("LIBERO_PLUS_ROOT", "/workspace/LIBERO-plus")
-_pkg = types.ModuleType("libero")
-_pkg.__path__ = [os.path.join(LP_ROOT, "libero")]
-sys.modules["libero"] = _pkg
+if not CLEAN:
+    _pkg = types.ModuleType("libero")
+    _pkg.__path__ = [os.path.join(LP_ROOT, "libero")]
+    sys.modules["libero"] = _pkg
 import libero.libero as libero_pkg  # noqa: E402
 
-if libero_pkg.__file__ != os.path.join(LP_ROOT, "libero", "libero", "__init__.py"):
+if CLEAN:  # the original LIBERO of the clean cells, as the environment provides it
+    if os.path.exists(os.path.join(os.path.dirname(libero_pkg.__file__), "benchmark", "task_classification.json")):
+        sys.exit(f"run_oft_variants.py: IDENTITY_CHECK needs the original LIBERO; {libero_pkg.__file__} is LIBERO-Plus")
+elif libero_pkg.__file__ != os.path.join(LP_ROOT, "libero", "libero", "__init__.py"):
     sys.exit(f"run_oft_variants.py: libero.libero came from {libero_pkg.__file__}, not LIBERO-Plus")
 
 OFT_ROOT = os.environ.get("OFT_ROOT", "/workspace/openvla-oft")
@@ -185,6 +207,10 @@ if ARM == "yan_shen":
 
 # --- task subset: the category's variants of the chosen base tasks, in registry order -----------------------
 def select_variants():
+    if CLEAN:  # the ten tasks of LIBERO-Spatial, in suite order
+        suite = rle.benchmark.get_benchmark_dict()[SUITE]()
+        assert suite.n_tasks == ins.CLEAN_TASKS, f"expected {ins.CLEAN_TASKS} tasks, got {suite.n_tasks}"
+        return [(i, i) for i in range(suite.n_tasks)], [suite.get_task(i).name for i in range(suite.n_tasks)]
     path = os.path.join(os.path.dirname(libero_pkg.__file__), "benchmark", "task_classification.json")
     rows = [t for t in json.load(open(path))[SUITE] if t["category"] == CATEGORY]
     bases = []
@@ -196,9 +222,8 @@ def select_variants():
     keep = set(range(10)) if not BASE_TASKS else {int(x) for x in BASE_TASKS.split(",") if x.strip()}
     chosen = [(t["id"] - 1, bases.index(split_name(t["name"])[0])) for t in rows
               if bases.index(split_name(t["name"])[0]) in keep]
-    if LIMIT:  # runner checks only (DRY_RUN_POLICY=scripted): the first LIMIT variants of each chosen base task
-        per = {}
-        chosen = [c for c in chosen if per.setdefault(c[1], []).append(c) or len(per[c[1]]) <= LIMIT]
+    if LIMIT:  # runner checks (DRY_RUN_POLICY=scripted) and the repeats over environment seeds (11.9.5)
+        chosen = ins.lowest_index(chosen, LIMIT)
     return chosen, bases
 
 
@@ -221,7 +246,7 @@ class Subset:
     def get_task(self, i):
         task = self._suite.get_task(VARIANTS[i][0])
         assert INITSTATE_RE.search(task.name), f"not a robot-initial-state variant: {task.name}"
-        return task._replace(language=base_language(task.name))
+        return task._replace(language=base_language(task.name)) if STRIP_SUFFIX else task
 
     def get_task_init_states(self, i):
         return self._suite.get_task_init_states(VARIANTS[i][0])
@@ -235,6 +260,8 @@ _original_get_benchmark_dict = rle.benchmark.get_benchmark_dict
 
 def get_benchmark_dict(*a, **kw):
     d = dict(_original_get_benchmark_dict(*a, **kw))
+    if CLEAN:
+        return d
     factory = d[SUITE]
     d[SUITE] = lambda f=factory: Subset(f())
     return d
@@ -249,17 +276,30 @@ def raw_quat(obs):
     return np.asarray(obs["robot0_eef_quat"], dtype=np.float64).copy()
 
 
-def signed_like(q, ref):
-    """q or -q, whichever has a non-negative dot product with ref (same rotation, sign of the raw state)."""
-    q = np.asarray(q, dtype=np.float64)
-    return q if float(np.dot(q, ref)) >= 0 else -q
-
-
 def state8(obs):
     """The 8-dimensional state the OFT script gives the policy (prepare_observation)."""
     return np.concatenate((np.asarray(obs["robot0_eef_pos"], dtype=np.float64),
                            rle.quat2axisangle(np.array(obs["robot0_eef_quat"], dtype=np.float64)),
                            np.asarray(obs["robot0_gripper_qpos"], dtype=np.float64)))
+
+
+def pose_entries(obs):
+    """Copies of the three entries of an observation that make up the state."""
+    return {k: np.array(obs[k]) for k in ("robot0_eef_pos", "robot0_eef_quat", "robot0_gripper_qpos")}
+
+
+def transform_obs(obs, transform):
+    """The state entries of obs after a transform ('sub' | 'add' | 'ys', dp, dR); obs is changed in place."""
+    kind, dp, dr = transform
+    if kind == "ys":             # yan_shen: R_c R0^-1 R, position unchanged
+        q_raw = raw_quat(obs)
+        pos, rot = eef(obs)
+        quat = signed_like((dr * rot).as_quat(), q_raw)
+    else:                        # debias_state: p - dp, dR^-1 R; homed_shifted_state: p + dp, dR R
+        pos, quat = ins.transform_pose(kind, dp, dr, obs["robot0_eef_pos"], obs["robot0_eef_quat"])
+    obs["robot0_eef_pos"] = pos.astype(np.asarray(obs["robot0_eef_pos"]).dtype)
+    obs["robot0_eef_quat"] = quat.astype(np.asarray(obs["robot0_eef_quat"]).dtype)
+    return obs
 
 
 def joints(problem):
@@ -293,9 +333,16 @@ def canonical(task, state):
 
 class Episode:
     record = None
+    env = None        # the ArmEnv of the running episode
 
 
 E = Episode()
+STEP_FILES, ACTION_FILES = {}, {}       # file name -> SHA-1 (run_meta.json)
+INPUT_CHECK = {"ids": [], "offsets": [], "env": ([], [], []), "policy": ([], [], [])}
+
+
+class InputCheckStop(Exception):
+    """Ends an episode of the state input check after its first query; the script's episode loop catches it."""
 
 
 class ArmEnv:
@@ -306,6 +353,7 @@ class ArmEnv:
         self.task = task
         self.variant_id = variant_id
         self.base_index = base_index
+        self.episode = -1      # index in this env: 0 on the variants, 0 and 1 in the identity check
 
     def __getattr__(self, name):
         return getattr(self._env, name)
@@ -319,39 +367,51 @@ class ArmEnv:
         self.policy_steps = 0
         self.transform = None
         self.state = state
+        self.episode += 1
+        self.log = ins.EpisodeLog() if OPT.step_log else None
+        self.actions = []
+        self.eef_distance = None
+        self.check_offset = None
+        self.identity_error = 0.0
+        E.env = self
         m = INITSTATE_RE.search(self.task.name)
         E.record = {
             "order": len(ORDER), "variant_id": self.variant_id, "variant": self.task.name,
-            "init_state_index": 0, "seed": args.seed,
-            "base_task": split_name(self.task.name)[0], "base_task_index": self.base_index,
-            "initstate_code": int(m.group(1)), "arm": ARM, "instruction": self.task.language,
+            "init_state_index": self.episode, "seed": args.seed, "env_seed": ins.env_seed(OPT),
+            "base_task": self.task.name if CLEAN else split_name(self.task.name)[0],
+            "base_task_index": self.base_index,
+            "initstate_code": None if CLEAN else int(m.group(1)), "arm": ARM, "instruction": self.task.language,
             "init_state_sha1": el.state_hash(state), "settle_steps": args.num_steps_wait,
             "executed_actions": args.num_open_loop_steps, "step_budget": STEP_BUDGET,
             "success": False, "success_step": None, "policy_steps": 0, "homing_steps": 0,
             "wall_t0": time.time(),
         }
+        if not STRIP_SUFFIX:
+            E.record["instruction_suffix_kept"] = True
         ORDER.append(self.variant_id)
         obs = self._env.set_init_state(state)
+        self._log_row("settle", obs)
         E.record["fixtures"] = el.fixture_poses(self._env.env)
         looks = pct.episode_record(self._env.env.sim)
         if looks:
             E.record["camera_texture_looks"] = looks
         return obs
 
+    def _log_row(self, phase, obs, action=None):
+        """One row of the per-step log: the pose the simulator reports, before any state transform."""
+        if self.log is not None:
+            self.log.row(phase, obs["robot0_eef_pos"], obs["robot0_eef_quat"], joints(self._env.env),
+                         obs["robot0_gripper_qpos"], action)
+
     def _apply(self, obs):
-        if self.transform is None:
-            return obs
-        kind, dp, dr = self.transform
-        pos, rot = eef(obs)
-        q_raw = raw_quat(obs)
-        if kind == "sub":            # debias_state: p - dp, dR^-1 R
-            pos, rot = pos - dp, dr.inv() * rot
-        elif kind == "add":          # homed_shifted_state: p + dp, dR R
-            pos, rot = pos + dp, dr * rot
-        elif kind == "ys":           # yan_shen: R_c R0^-1 R, position unchanged
-            rot = dr * rot
-        obs["robot0_eef_pos"] = pos.astype(np.asarray(obs["robot0_eef_pos"]).dtype)
-        obs["robot0_eef_quat"] = signed_like(rot.as_quat(), q_raw).astype(np.asarray(obs["robot0_eef_quat"]).dtype)
+        self.raw = pose_entries(obs)
+        if DRY_RUN or self.log is not None:  # identity control: a zero offset must return the state it was given
+            same = transform_obs(pose_entries(obs), ("sub", np.zeros(3), Rotation(np.eye(3))))
+            self.identity_error = max(self.identity_error, float(np.abs(state8(same) - state8(obs)).max()))
+            E.record["identity_state8_maxabs"] = self.identity_error
+        if self.transform is not None:
+            obs = transform_obs(obs, self.transform)
+        self.given = pose_entries(obs)
         return obs
 
     def _home(self, target):
@@ -365,11 +425,13 @@ class ArmEnv:
             if np.linalg.norm(dpos) < HOMING_POS_TOL and np.linalg.norm(drot) < HOMING_ROT_TOL:
                 steps -= 1
                 break
-            action = np.concatenate([dpos / out_max[:3], drot / out_max[3:6], [-1.0]])
-            obs, _, d, _ = self._env.step(np.clip(action, -1.0, 1.0).tolist())
+            action = np.clip(np.concatenate([dpos / out_max[:3], drot / out_max[3:6], [-1.0]]), -1.0, 1.0)
+            obs, _, d, _ = self._env.step(action.tolist())
+            self._log_row("homing", obs, action)
             done_during |= bool(d)
         for _ in range(HOMING_SETTLE):
             obs, _, d, _ = self._env.step(DUMMY)
+            self._log_row("homing", obs, DUMMY)
             done_during |= bool(d)
         pos, rot = eef(obs)
         return obs, {
@@ -388,6 +450,10 @@ class ArmEnv:
         q0 = joints(self._env.env)
         r["start_eef_quat_raw"] = raw_quat(obs).round(8).tolist()
         r["start_state8"] = state8(obs).round(6).tolist()
+        if CLEAN:   # no variant and no offset; the second chunk of IDENTITY_CHECK=on uses the fixed one (11.9.3)
+            r.update({"start_eef_pos": p0.round(6).tolist(), "start_joints": q0.round(6).tolist()})
+            self._set_check_offset(*ins.fixed_offset())
+            return self._first_observation(obs)
         canon = canonical(self.task, self.state)
         dp, dr = p0 - canon["pos"], r0 * canon["rot"].inv()
         r.update({
@@ -398,6 +464,8 @@ class ArmEnv:
             "offset_pos_m": float(np.linalg.norm(dp)), "offset_rot_rad": float(np.linalg.norm(dr.as_rotvec())),
             "offset_joint_rad": float(np.linalg.norm(q0 - canon["joints"])),
         })
+        self._set_check_offset(dp, dr)
+        self.eef_distance = ins.EefDistance(canon["pos"])
         if ARM == "debias_state":
             self.transform = ("sub", dp, dr)
         elif ARM in ("homing", "homed_shifted_state"):
@@ -412,6 +480,17 @@ class ArmEnv:
                              "gate_if_geodesic_rad": bool(d >= YS_GATE_TAU),
                              "gate_if_chordal": bool(chord >= YS_GATE_TAU)}
             self.transform = ("ys", None, YS["R_c"] * r0.inv())  # applied to every variant (11.1.7)
+        return self._first_observation(obs)
+
+    def _set_check_offset(self, dp, dr):
+        """The offset of the second chunk, and the offset the per-episode file holds."""
+        if OPT.state_check or OPT.input_check:
+            self.check_offset = (dp, dr)
+        if self.log is not None and (not CLEAN or OPT.state_check):
+            self.log.offset = (dp, dr)
+
+    def _first_observation(self, obs):
+        r = E.record
         obs = self._apply(obs)
         r["first_policy_state"] = {"pos": np.asarray(obs["robot0_eef_pos"], dtype=float).round(6).tolist(),
                                    "quat": raw_quat(obs).round(8).tolist()}
@@ -430,6 +509,7 @@ class ArmEnv:
     def _step(self, action):
         if self.settle_done < args.num_steps_wait:   # the script's settle steps (no-op actions)
             out = self._env.step(action)
+            self._log_row("settle", out[0], action)
             self.settle_done += 1
             if self.settle_done == args.num_steps_wait:
                 out = (self._start(out[0]),) + tuple(out[1:])
@@ -438,6 +518,11 @@ class ArmEnv:
         if DRY_RUN == "scripted":
             action = DUMMY
         out = self._env.step(action)
+        self._log_row("policy", out[0], action)
+        if CLEAN:
+            self.actions.append(np.array(action, dtype=np.float64))
+        if self.eef_distance is not None:
+            self.eef_distance.add(out[0]["robot0_eef_pos"])
         obs = self._apply(out[0])
         E.record["policy_steps"] = self.policy_steps
         if out[2] and not E.record["success"]:
@@ -454,7 +539,54 @@ def get_libero_env(task, *a, **kw):
     vid, base_index = VARIANTS[TASK_INDEX["i"]]
     built = no_shift_task(task) if ARM == "no_shift" else task
     env, task_description = _original_get_libero_env(built, *a, **kw)
+    if OPT.env_seed is not None:     # 11.9.5: the seed of the fixture placement, before any reset
+        env.seed(OPT.env_seed)
     return ArmEnv(env, task, vid, base_index), task_description
+
+
+# --- queries: logging, the second chunk (11.9.3) and the state input check (11.8.4) -------------------------
+_policy_get_action = rle.get_action
+
+
+def env_space(cfg, chunk):
+    """A chunk as the script sends it to the environment (gripper binarized and inverted by process_action)."""
+    return np.stack([np.asarray(rle.process_action(np.array(a), cfg.model_family), dtype=np.float64) for a in chunk])
+
+
+def get_action(cfg, model, observation, task_description, *a, **kw):
+    env = E.env
+    given = np.array(observation["state"], dtype=np.float64)
+    if np.abs(given - state8(env.given)).max() > 1e-6:
+        raise RuntimeError("the state of this query is not the state of the last observation")
+    second = None
+    if env.check_offset is not None:  # built before the call below, which writes the normalized state into its input
+        state = state8(transform_obs(dict(env.raw), ("sub",) + env.check_offset))
+        second = {**observation, "state": state.astype(np.asarray(observation["state"]).dtype)}
+    if OPT.input_check:
+        again = {**observation, "state": np.array(observation["state"])}
+        chunks = ins.same_noise(*(lambda o=o: _policy_get_action(cfg, model, o, task_description, *a, **kw)
+                                  for o in (observation, again, second)))
+        for k, chunk in enumerate(chunks):
+            INPUT_CHECK["policy"][k].append(np.stack([np.array(x) for x in chunk]))
+            INPUT_CHECK["env"][k].append(env_space(cfg, chunk))
+        INPUT_CHECK["ids"].append(env.variant_id)
+        INPUT_CHECK["offsets"].append(env.check_offset)
+        E.record["state_input_check"] = True
+        raise InputCheckStop("state input check: no action is executed")
+    entry = {"given_pos": env.given["robot0_eef_pos"], "given_quat": env.given["robot0_eef_quat"],
+             "given_gripper": env.given["robot0_gripper_qpos"], "policy_state": given}
+    if second is None:
+        out = _policy_get_action(cfg, model, observation, task_description, *a, **kw)
+    else:
+        entry["policy_state_second"] = np.array(second["state"], dtype=np.float64)
+        out, other = ins.same_noise(*(lambda o=o: _policy_get_action(cfg, model, o, task_description, *a, **kw)
+                                      for o in (observation, second)))
+        chunk, chunk_second = env_space(cfg, out), env_space(cfg, other)
+        n = args.num_open_loop_steps
+        entry.update(chunk=chunk[:n], chunk_second=chunk_second[:n],
+                     chunk_max_diff=np.abs(chunk - chunk_second).max())
+    env.log.query(env.policy_steps, **entry)
+    return out
 
 
 _original_save_rollout_video = rle.save_rollout_video
@@ -462,23 +594,44 @@ _original_save_rollout_video = rle.save_rollout_video
 
 def save_rollout_video(rollout_images, idx, success, task_description, log_file=None):
     r = E.record
-    assert bool(success) == r["success"], f"success mismatch at variant {r['variant_id']}"
+    if OPT.input_check:       # no outcome exists: drop the success fields instead of recording False
+        for k in ("success", "success_step", "policy_steps"):
+            r.pop(k)
+    else:
+        assert bool(success) == r["success"], f"success mismatch at variant {r['variant_id']}"
     r["wall_time_s"] = round(time.time() - r.pop("wall_t0"), 2)
-    if not r["success"] and r["policy_steps"] != STEP_BUDGET:
+    if E.env.eef_distance is not None and not OPT.input_check:
+        r[ins.EEF_FIELD] = E.env.eef_distance.mean()
+    if OPT.input_check:
+        if not r.get("state_input_check"):
+            r["abnormal_end"] = True
+    elif not r["success"] and r["policy_steps"] != STEP_BUDGET:
         r["abnormal_end"] = True  # ended before the budget without success (for example an error)
+    if r.get("identity_state8_maxabs", 0.0) >= ins.IDENTITY_TOL:
+        r.setdefault("error", f"identity control failed: {r['identity_state8_maxabs']:.3e}")
+    name = f"{r['order']:03d}_{r['variant_id']}" + (f"_state{r['init_state_index']}" if CLEAN else "") + ".npz"
+    if E.env.log is not None:
+        r["step_file"] = f"steps/{name}"
+        STEP_FILES[r["step_file"]] = E.env.log.save(os.path.join(OUT_DIR, "steps", name))
+    if CLEAN:
+        r["actions_file"] = f"actions/{name}"
+        ACTION_FILES[r["actions_file"]] = ins.save_actions(os.path.join(OUT_DIR, "actions", name), E.env.actions)
     if "error" in r or r.get("abnormal_end"):
         BAD.append(r["variant_id"])
     EPISODES.write(json.dumps(r) + "\n")
     EPISODES.flush()
+    if OPT.input_check:
+        return None
     return _original_save_rollout_video(rollout_images, idx, success, task_description, log_file=log_file)
 
 
 def run_metadata():
     assets = os.path.join(os.path.dirname(libero_pkg.__file__), "assets")
     meta = {
-        "argv": sys.argv[1:], "arm": ARM, "arm_definition": ARM_DEFINITIONS[ARM],
+        "argv": sys.argv[1:], "arm": ARM, "arm_definition": ARM_DEFINITIONS.get(ARM, ins.NOT_A_CELL),
         "preregistration": "vla-robustness efda9ca (version 1.4), sections 6b, 11.1.7, 11.2.5, 11.2.7, 11.2.8, 11.3.4",
-        "suite": SUITE, "category": CATEGORY, "base_tasks": sorted({b for _, b in VARIANTS}),
+        "instrumentation": ins.describe(OPT), "env_seed": ins.env_seed(OPT), "strip_suffix": STRIP_SUFFIX,
+        "suite": SUITE, "category": None if CLEAN else CATEGORY, "base_tasks": sorted({b for _, b in VARIANTS}),
         "base_task_names": BASES, "variant_ids": [v for v, _ in VARIANTS],
         "settle_steps": args.num_steps_wait, "executed_actions": args.num_open_loop_steps,
         "step_budget": STEP_BUDGET, "seed": args.seed, "checkpoint": args.pretrained_checkpoint,
@@ -487,11 +640,13 @@ def run_metadata():
         "yan_shen": {k: YS[k] for k in ("path", "sha1", "R_c_quat_xyzw", "seed", "n_states")} | {"tau": YS_GATE_TAU}
         if YS else None,
         "dry_run_policy": DRY_RUN or None,
-        "libero_plus_root": LP_ROOT, "libero_plus_commit": el.git_commit(LP_ROOT),
+        "libero_package": os.path.dirname(os.path.abspath(libero_pkg.__file__)),
+        "libero_plus_root": None if CLEAN else LP_ROOT,
+        "libero_plus_commit": None if CLEAN else el.git_commit(LP_ROOT),
         "oft_commit": el.git_commit(OFT_ROOT), "this_repo_commit": el.git_commit(os.path.dirname(HERE)),
         "this_repo_dirty": el.git_dirty(os.path.dirname(HERE)),
         "runner_files_sha1": {f: el.file_sha1(os.path.join(HERE, f)) for f in
-                              ("run_oft_variants.py", "rotation.py", "task_names.py")},
+                              ("run_oft_variants.py", "instrumentation.py", "rotation.py", "task_names.py")},
         "versions": el.versions(("tensorflow",)),
         "textures": el.texture_state(assets),
         "camera_textures": pct.camera_texture_identity(assets),
@@ -507,6 +662,10 @@ def finish(meta):
                                       "joints": v["joints"].round(6).tolist()} for (b, h), v in CANONICAL.items()}
     meta["end_time"] = time.strftime("%Y-%m-%d %H:%M:%S")
     meta["episodes_with_error_or_abnormal_end"] = BAD
+    if OPT.step_log:
+        meta["step_files_sha1"] = STEP_FILES
+    if CLEAN:
+        meta["action_files_sha1"] = ACTION_FILES
     with open("run_meta.json", "w") as f:
         json.dump(meta, f, indent=2)
 
@@ -526,22 +685,33 @@ if __name__ == "__main__":
     if DRY_RUN == "scripted":  # runner check: no model is loaded and every policy step plays the no-op action
         rle.initialize_model = lambda cfg: (None, None, None, None, None)
         rle.check_unnorm_key = lambda cfg, model: None
-        rle.get_action = lambda cfg, *a, **kw: [np.zeros(7) for _ in range(cfg.num_open_loop_steps)]
+        _policy_get_action = lambda cfg, *a, **kw: [np.zeros(7) for _ in range(cfg.num_open_loop_steps)]
+        rle.get_action = _policy_get_action
+    if OPT.step_log or OPT.input_check:
+        rle.get_action = get_action
     # canonical poses of every (base task, stored state) before the evaluation (no second render context opens
     # during an episode; eval_libero sets the seeds afterwards, so this does not change the episodes)
-    _suite = _original_get_benchmark_dict()[SUITE]()
-    for vid, _ in VARIANTS:
-        canonical(_suite.get_task(vid), _suite.get_task_init_states(vid)[0])
+    if not CLEAN:
+        _suite = _original_get_benchmark_dict()[SUITE]()
+        for vid, _ in VARIANTS:
+            canonical(_suite.get_task(vid), _suite.get_task_init_states(vid)[0])
     try:
         rle.eval_libero()
     finally:
         finish(META)
     problems = []
-    if len(ORDER) != len(VARIANTS):
-        problems.append(f"played {len(ORDER)} of {len(VARIANTS)} variants")
+    if len(ORDER) != len(VARIANTS) * WANT_TRIALS:
+        problems.append(f"played {len(ORDER)} of {len(VARIANTS) * WANT_TRIALS} episodes")
     if BAD:
         problems.append(f"{len(BAD)} episodes with an error or an abnormal end: {BAD[:20]}")
     if problems:
         with open("CELL_INVALID", "w") as f:
             f.write("\n".join(problems) + "\n")
         sys.exit("run_oft_variants.py: cell invalid: " + "; ".join(problems))
+    if OPT.input_check:
+        path, summary = ins.write_state_input_check(
+            OUT_DIR, INPUT_CHECK["ids"], INPUT_CHECK["env"], INPUT_CHECK["policy"], args.num_open_loop_steps,
+            INPUT_CHECK["offsets"], {"checkpoint": args.pretrained_checkpoint, "seed": args.seed,
+                                     "this_repo_commit": META["this_repo_commit"], "gpu": META.get("gpu")})
+        print(f"{path}: {summary['variants_differing']} of {summary['variants']} variants differ, repeat difference "
+              f"{summary['repeat_difference']:g}")

@@ -1,8 +1,8 @@
 """Rotations in plain numpy (quaternions x, y, z, w as robosuite reports them).
 
-Same conventions as the Rotation class of run_lerobot_variants.py, kept free of scipy for the same reason
-(the LeRobot environment on the pod takes numpy 1.26 while its scipy needs numpy 2). Adds the geodesic
-distance and the chordal L2 mean used by the Yan and Shen state operator.
+Kept free of scipy on purpose: the LeRobot environment on the pod takes numpy 1.26 from the system while its own
+scipy needs numpy 2, so importing scipy.spatial there fails. Also holds the geodesic distance and the chordal L2
+mean used by the Yan and Shen state operator.
 """
 import numpy as np
 
@@ -22,6 +22,15 @@ class Rotation:
     @classmethod
     def from_matrix(cls, m):
         return cls(m)
+
+    @classmethod
+    def from_rotvec(cls, v):
+        v = np.asarray(v, dtype=np.float64)
+        angle = np.linalg.norm(v)
+        if angle < 1e-12:
+            return cls(np.eye(3))
+        x, y, z = v / angle * np.sin(angle / 2.0)
+        return cls.from_quat([x, y, z, np.cos(angle / 2.0)])
 
     def inv(self):
         return Rotation(self._m.T)

@@ -18,6 +18,7 @@ OpenVLA-7B LIBERO-Spatial, initial states 0-19: scripts/eval_libero.py 161/200 a
 | `scripts/image_pipeline.py`, `scripts/summarize_pipeline_cells.py` | Switches for the evaluation image steps (`JPEG_ROUNDTRIP=off`, `--center_crop False`) and a paired summary of such cells against a reference run. |
 | `scripts/scene_manifest.py`, `scripts/compare_episode_logs.py` | CPU-only: the scenes a `lerobot-eval` run would see, and an episode-by-episode check of two runs (fixtures, first frames, initial noise). |
 | `scripts/per_camera_textures.py`, `scripts/check_per_camera_textures.py` | Each camera with its own texture look in the same episode (`CAMERA_TEXTURE_LOOKS`, used by both logging runners), and a CPU or GPU check that compares the result pixel by pixel with the two original builds. |
+| `scripts/pi0_validity_cells.sh` | The identical rerun and the seed placebo of the pi0 LIBERO-Object cell. |
 | `scripts/run_oft_libero_tasks.py`, `scripts/run_camera_track_oft.sh`, `scripts/run_instruction_conditions.sh` | OFT on a subset of task ids, and the batch scripts used for the camera-track and instruction runs. |
 | `scripts/reproduction_table.py` | Recomputes the rerun check above from `results/`. |
 | `libero_plus/run_category.py` | Runs the original OFT or OpenVLA script on one LIBERO-Plus category (`LP_CATEGORY`), exposing only that category's task ids. |
@@ -25,8 +26,12 @@ OpenVLA-7B LIBERO-Spatial, initial states 0-19: scripts/eval_libero.py 161/200 a
 | `libero_plus/task_names.py` | Splits a LIBERO-Plus task name into its LIBERO base task and its perturbation suffix (all seven categories, all four suites). |
 | `libero_plus/export_episodes.py` | Turns a LIBERO-Plus evaluation log into `episodes.csv`, one row per variant, after checking that log and task list line up. |
 | `libero_plus/run_lerobot_variants.py`, `libero_plus/summarize_start_pose_arms.py` | `lerobot-eval` on LIBERO-Plus variants (many variants per batch, start-pose arms) and their paired summary. |
+| `libero_plus/run_oft_variants.py`, `libero_plus/run_cosmos_variants.py` | The same start-pose arms for OpenVLA-OFT and Cosmos-Policy checkpoints, through their authors' evaluation scripts. |
+| `libero_plus/instrumentation.py` | Options shared by the three variant runners, all off by default: `STEP_LOG=1` (pose, joints and action at every simulator step), `STATE_CHECK=1` (at every query, a second chunk computed with the de-biased state and never executed), `STATE_INPUT_CHECK=1` (does the first chunk depend on the state input), `ENV_SEED`, `KEEP_SUFFIX=1`, `IDENTITY_CHECK`. |
+| `libero_plus/identity_check.sh`, `libero_plus/compare_identity_runs.py` | Plays the same 20 clean LIBERO-Spatial episodes with the instrumentation off, off and on, and checks that it changes nothing. |
+| `libero_plus/check_step_logs.py`, `libero_plus/check_absolute_mode.py` | CPU-only checks of the step logs (is the state given at every query the registered transform of the measured one) and of the absolute control mode that X-VLA runs in (does it settle where the delta mode does). |
 | `instructions/` | Wrapper that replaces task instructions from a JSON map (`INSTRUCTION_MAP`) or starts at a later initial state (`INIT_OFFSET`), and the Chinese and empty maps for LIBERO-Spatial. |
-| `env/` | Setup scripts and lock files (see below), the texture fix `make_linear_texture_assets.py`. |
+| `env/` | Setup scripts and lock files (see below), the texture fix `make_linear_texture_assets.py`, and `stop_pod_when_done.sh`, which runs a command on a RunPod pod and then stops the pod. |
 | `results/<model>/<cell>/` | Per-episode results: `episodes.jsonl` + `run_meta.json` (logging wrappers), `EVAL-*.txt` (original-script logs) + `episodes.csv` (LIBERO-Plus), `eval_info.json` + `resets*.jsonl` (`lerobot-eval`). |
 
 ## How to rerun
