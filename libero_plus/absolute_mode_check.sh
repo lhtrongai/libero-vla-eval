@@ -1,5 +1,5 @@
 #!/bin/bash
-# Settle check and go criteria of X-VLA (pre-registration 11.8.4), without a policy: the arms of check_lerobot_arms_env.py
+# Settle check and go criteria of X-VLA (pre-registration 11.8.4 and 11.10), without a policy: the arms of check_lerobot_arms_env.py
 # in both control modes on the two lowest-index robot-initial-state variants of each base task (20 variants), then
 # check_absolute_mode.py. CPU work (EGL rendering only), about an hour; no outcome of a policy exists.
 # Usage: bash libero_plus/absolute_mode_check.sh <output folder>

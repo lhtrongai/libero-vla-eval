@@ -33,12 +33,13 @@ to the no-shift start pose by its own controller (gripper open), then 10 settle 
 budget does not include homing steps here; the counted result of sections 11.1.7 and 11.2.5 is computed from
 the logged success_step and homing_steps.
 
-Absolute control mode (--env.control_mode=absolute, X-VLA; section 11.8.4 of version 1.10): LeRobot plays its settle
-steps with a zero motion command in relative mode and switches the controller afterwards. Here every settle step,
-those after homing included, commands the pose of the end effector measured at that step with the gripper open, and
-homing commands the measured pose plus the remaining error, cut at the largest step of the relative controller. The
-commands of the policy pass to the controller unchanged. The probe that measures the no_shift start pose does the
-same. Relative mode is untouched.
+Absolute control mode (--env.control_mode=absolute, X-VLA; section 11.10 of version 1.11): the settle steps after the
+reset play the zero motion command in relative mode and the controller is switched afterwards, as LeRobot does itself;
+the probe that measures the no_shift start pose does the same. Homing commands the measured pose plus the remaining
+error, cut at the largest step of the relative controller, and the settle steps after it, 20 in place of 10, command
+the no_shift start pose. The commands of the policy pass to the controller unchanged. Relative mode is untouched.
+(Version 1.10, section 11.8.4, commanded the measured pose at every settle step. That erases the goal that the
+controller keeps from the reset, and with it the perturbation of the variant.)
 
 Environment variables (besides those of run_lerobot_libero_logged.py: RESET_LOG required):
   LIBERO_PLUS_ROOT   LIBERO-Plus checkout (default /workspace/LIBERO-plus). Loaded as the `libero` package even
@@ -50,7 +51,8 @@ Environment variables (besides those of run_lerobot_libero_logged.py: RESET_LOG 
                      LIBERO-Plus language without its metadata suffix (task_names.py); 0 keeps the suffix.
                      Not allowed for Language Instructions variants, whose instruction is the perturbation.
   EPISODES_LOG       per-episode results (default: RESET_LOG name + "_episodes.jsonl").
-  HOMING_MAX_STEPS (60), HOMING_POS_TOL (0.002 m), HOMING_ROT_TOL (0.02 rad), HOMING_SETTLE (10).
+  HOMING_MAX_STEPS (60), HOMING_POS_TOL (0.002 m), HOMING_ROT_TOL (0.02 rad), HOMING_SETTLE (10; 20 in absolute
+                     control mode).
   STEP_LOG, STATE_CHECK, IDENTITY_CHECK, STATE_INPUT_CHECK  measurements of version 1.10, sections 11.8.4, 11.9.3 and
                      11.9.4, defined in instrumentation.py; all off by default. STEP_LOG writes steps/*.npz beside
                      EPISODES_LOG. IDENTITY_CHECK plays clean LIBERO-Spatial: pass --env.type=libero,
@@ -107,7 +109,6 @@ LIMIT = int(os.environ.get("LP_LIMIT", "0"))
 HOMING_MAX_STEPS = int(os.environ.get("HOMING_MAX_STEPS", "60"))
 HOMING_POS_TOL = float(os.environ.get("HOMING_POS_TOL", "0.002"))
 HOMING_ROT_TOL = float(os.environ.get("HOMING_ROT_TOL", "0.02"))
-HOMING_SETTLE = int(os.environ.get("HOMING_SETTLE", "10"))
 
 
 def cli_value(name, default=None):
@@ -120,6 +121,7 @@ def cli_value(name, default=None):
     return default
 
 
+HOMING_SETTLE = int(os.environ.get("HOMING_SETTLE", "20" if cli_value("env.control_mode") == "absolute" else "10"))
 batch_size = int(cli_value("eval.batch_size", "0"))
 n_episodes = int(cli_value("eval.n_episodes", "0"))
 if batch_size <= 0 or n_episodes != batch_size:
@@ -223,6 +225,13 @@ def hold_command(problem_env):
     return np.concatenate([np.array(data.site_xpos[site], dtype=np.float64), Rotation(mat).as_rotvec(), [-1.0]])
 
 
+def drive_command(problem_env, dpos, drot):
+    """The command of absolute control mode that moves the end effector by dpos and drot from where it is."""
+    here = hold_command(problem_env)
+    turned = Rotation.from_rotvec(drot) * Rotation.from_rotvec(here[3:6])
+    return np.concatenate([here[:3] + dpos, turned.as_rotvec(), [-1.0]])
+
+
 def transformed(eef, kind, dp, dr):
     """Position, quaternion and matrix of the state after a transform (instrumentation.transform_pose): debias_state
     gives p - dp, dR^-1 R, homed_shifted_state p + dp, dR R. The quaternion keeps the sign of the raw one, on which
@@ -234,7 +243,7 @@ def transformed(eef, kind, dp, dr):
 
 
 class SimProxy:
-    """The simulator env of a LiberoEnv, with the settle steps of absolute control mode and the per-step log."""
+    """The simulator env of a LiberoEnv, with the control mode of each phase of an absolute run and the per-step log."""
 
     def __init__(self, env, owner):
         self._sim_env, self._owner = env, owner
@@ -250,10 +259,8 @@ class SimProxy:
     def step(self, action):
         owner = self._owner
         if owner.phase != "policy" and owner.control_mode == "absolute":
-            for robot in self._sim_env.robots:
-                robot.controller.use_delta = False
-            if owner.phase == "settle":
-                action = hold_command(self._sim_env.env)
+            for robot in self._sim_env.robots:  # relative until the pose of the variant is reached, then absolute
+                robot.controller.use_delta = owner.phase == "settle"
         out = self._sim_env.step(action)
         owner._log_row(out[0], action)
         return out
@@ -262,8 +269,7 @@ class SimProxy:
 class SettledEnv(libero_env.LiberoEnv):
     """LiberoEnv whose settle steps follow the control mode of the run; also measures the no_shift start pose."""
 
-    phase = "settle"      # what the simulator steps are for: settle, homing (driving the arm back) or policy
-    log_phase = "settle"  # the same for the log, where the settle steps after homing belong to homing
+    phase = "settle"  # what the simulator steps are for: settle, homing (its own settle steps included) or policy
     log = None
 
     def _ensure_env(self):
@@ -274,7 +280,7 @@ class SettledEnv(libero_env.LiberoEnv):
 
     def _log_row(self, raw_obs, action=None):
         if self.log is not None:
-            self.log.row(self.log_phase, raw_obs["robot0_eef_pos"], raw_obs["robot0_eef_quat"],
+            self.log.row(self.phase, raw_obs["robot0_eef_pos"], raw_obs["robot0_eef_quat"],
                          robot_joints(self._env.env), raw_obs["robot0_gripper_qpos"], action)
 
 
@@ -348,7 +354,7 @@ class VariantEnv(SettledEnv):
     def _home(self, target):
         """Drive the end effector to the canonical pose with the arm's own controller."""
         problem = self._env.env
-        self.phase = self.log_phase = "homing"
+        self.phase = "homing"
         controller = problem.robots[0].controller
         out_max = np.asarray(controller.output_max, dtype=np.float64)
         steps, raw = 0, None
@@ -361,13 +367,14 @@ class VariantEnv(SettledEnv):
                 break
             action = np.clip(np.concatenate([dpos / out_max[:3], drot / out_max[3:6], [-1.0]]), -1.0, 1.0)
             if self.control_mode == "absolute":  # the goal that the relative command sets: measured pose plus the cut step
-                here = hold_command(problem)
-                turned = Rotation.from_rotvec(action[3:6] * out_max[3:6]) * Rotation.from_rotvec(here[3:6])
-                action = np.concatenate([here[:3] + action[:3] * out_max[:3], turned.as_rotvec(), [-1.0]])
+                action = drive_command(problem, action[:3] * out_max[:3], action[3:6] * out_max[3:6])
             raw, _, _, _ = self._env.step(action)
-        self.phase = "settle"
         for _ in range(HOMING_SETTLE):
-            raw, _, _, _ = self._env.step(libero_env.get_libero_dummy_action())
+            action = libero_env.get_libero_dummy_action()
+            if self.control_mode == "absolute":  # hold the target: the arm still moves when the loop above ends
+                pos, rot = eef_pose(problem)
+                action = drive_command(problem, target["pos"] - pos, (target["rot"] * rot.inv()).as_rotvec())
+            raw, _, _, _ = self._env.step(action)
         pos, rot = eef_pose(problem)
         return raw, {
             "homing_steps": steps,
@@ -384,7 +391,7 @@ class VariantEnv(SettledEnv):
         if self._episode is not None:  # the previous episode of this sub-env is over
             self._finish_episode()
         self._transform = None
-        self.phase = self.log_phase = "settle"
+        self.phase = "settle"
         self.log = ins.EpisodeLog() if OPT.step_log and explicit else None
         self.identity_error, self.actions, started = 0.0, [], time.time()
         observation, info = super().reset(seed=seed, **kwargs)
@@ -436,7 +443,7 @@ class VariantEnv(SettledEnv):
 
     def _begin(self, record, observation, info):
         """The policy takes over: what follows is logged as policy steps."""
-        self.phase = self.log_phase = "policy"
+        self.phase = "policy"
         self.last_step = time.time()
         state = observation.get("robot_state", {}).get("eef", {}) if isinstance(observation, dict) else {}
         if "pos" in state:  # the state the policy receives first, after the arm's intervention

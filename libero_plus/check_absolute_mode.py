@@ -1,4 +1,5 @@
-"""Settle check and go criteria of X-VLA, the model that commands absolute poses (pre-registration 1.10, section 11.8.4).
+"""Settle check and go criteria of X-VLA, the model that commands absolute poses (pre-registration, section 11.8.4 with
+the settle steps of section 11.10).
 
 No policy runs and no outcome exists: it reads what check_lerobot_arms_env.py recorded. One folder per arm:
 
@@ -6,9 +7,9 @@ No policy runs and no outcome exists: it reads what check_lerobot_arms_env.py re
   ROOT/absolute/<arm>  CONTROL_MODE=absolute STEP_LOG=1 SCRIPTED_STEPS=60: no_shift, as_is, debias_state, homing,
                        homed_shifted_state (and long_settle)
 
-Settle check, on every variant: the pose of the end effector at the end of the settle steps in absolute mode (every
-settle step commands the pose measured at that step) is within 2 mm and 0.02 rad of the one reached under the zero
-motion command in relative mode. If it fails on one variant, no arm of X-VLA runs.
+Settle check, on every variant: the pose of the end effector at the end of the settle steps of an absolute run is within
+2 mm and 0.02 rad of the one of a relative run. If it fails on one variant, no arm of X-VLA runs. Since section 11.10 both
+runs settle under the zero motion command in relative mode, so this checks the code and not a property of the modes.
 
 Go for the second step, on every variant, in absolute mode:
   homing     after homing the end effector is within 2 mm and 0.02 rad of the no-shift start pose;
