@@ -10,6 +10,15 @@ source "${LEROBOT_VENV:-/workspace/venvs/lerobot}/bin/activate"
 export TZ=ICT-7 MUJOCO_GL=egl HF_HOME=/workspace/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0 \
   LIBERO_PLUS_ROOT=/workspace/LIBERO-plus LIBERO_CONFIG_PATH=/workspace/.libero-plus STEP_LOG=1
 unset ARM LP_IDS LP_LIMIT STATE_CHECK STATE_INPUT_CHECK IDENTITY_CHECK ENV_SEED KEEP_SUFFIX
+# does every first observation show its own state? FIRST_STAGE_RUNNER: libero_plus folder of a checkout of 7ec1f78, to see
+# whether the fault that check_first_images.py describes reached the cells of the first stage (a FAIL there stops nothing)
+mkdir -p "$ROOT"
+if [ -n "${FIRST_STAGE_RUNNER:-}" ]; then
+  echo N | RUNNER_DIR=$FIRST_STAGE_RUNNER python "$CODE/check_first_images.py" > "$ROOT/first_images_first_stage_runner.log" 2>&1
+  echo "first images, runner of the first stage: $(tail -n 1 "$ROOT/first_images_first_stage_runner.log")"
+fi
+echo N | python "$CODE/check_first_images.py" > "$ROOT/first_images.log" 2>&1 \
+  || { notify "X-VLA mode check: wrong first images, read $ROOT/first_images.log"; exit 2; }
 for RUN in relative/no_shift relative/as_is absolute/no_shift absolute/as_is absolute/debias_state absolute/homing \
            absolute/homed_shifted_state; do
   OUT=$ROOT/$RUN; MODE=${RUN%/*}; STEPS=0; [ $MODE = absolute ] && STEPS=60

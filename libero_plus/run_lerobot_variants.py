@@ -324,6 +324,10 @@ class VariantEnv(SettledEnv):
             pos, rot = eef_pose(probe._env.env)
             CANONICAL[key] = {"pos": pos, "rot": rot, "joints": robot_joints(probe._env.env), "seed": seed}
             probe.close()
+            # Closing the probe leaves no OpenGL context current, and robosuite renders into whichever is current:
+            # without this line this env's images stay unrendered until another env is created, which includes the
+            # first observation after homing and, if it is the last env of the batch, the whole episode.
+            self._env.env.sim._render_context_offscreen.gl_ctx.make_current()
         return CANONICAL[key]
 
     # -- observation hook of the arms that change the state ---------------------------------------------
