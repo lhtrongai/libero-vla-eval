@@ -42,4 +42,5 @@ set -e
 RESULT=$(grep -h -E "Total episodes|Total successes|Overall success rate" "$OUT"/logs/*.txt 2>/dev/null | tr '\n' ' ')
 echo "end: $(date '+%F %T'), exit code: $RC" >> "$OUT/run_meta.txt"
 echo "result: $RESULT" >> "$OUT/run_meta.txt"
-notify "cosmos_${NAME} finished rc=$RC: $RESULT"
+notify "cosmos_${NAME} finished rc=$RC"   # no success count in a notice (pre-registration 11.4.3); it is in run_meta.txt
+exit $RC
