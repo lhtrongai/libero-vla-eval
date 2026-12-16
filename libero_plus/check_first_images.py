@@ -64,4 +64,6 @@ for when, rows in (("first observation", first), ("after one step", later)):
         print(f"{rv.ARM}, variant {v}, {when}: " + ", ".join(f"{k} differs by {d:.3f}" for k, d in row.items())
               + (" WRONG IMAGE" if wrong else ""))
 print("PASS" if not bad else f"FAIL: {bad} observations do not show their state")
+sys.stdout.flush()  # os._exit skips the flush at exit, and stdout to a file is block buffered
+sys.stderr.flush()
 os._exit(1 if bad else 0)  # the runner's exit handlers would write run metadata
