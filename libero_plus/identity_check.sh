@@ -2,15 +2,18 @@
 # Identity check of the instrumentation in one harness (pre-registration 11.9.3): the same 20 clean LIBERO-Spatial
 # episodes three times with the same seed, instrumentation off, off and on, then the pass criteria of
 # compare_identity_runs.py. The outcomes enter no test and are not printed.
-# Usage: bash libero_plus/identity_check.sh <oft|cosmos|smolvla|pi0|xvla> <output folder> [log]
+# Usage: bash libero_plus/identity_check.sh <oft|cosmos|smolvla|pi0|xvla|openvla> <output folder> [log]
 #   log: the fallback check of per-step logging alone, where a harness cannot pass with the second chunk.
 #   smolvla, pi0 and xvla are the same harness (LeRobot) with another policy class.
-# One evaluation process per GPU: RTX PRO 4500 for oft, cosmos and smolvla, A100 80 GB for pi0 and xvla.
+#   openvla: OpenVLA-7B in the original OpenVLA script (run_openvla_variants.py). It takes no state, so it has no
+#   second chunk (11.9.3) and its check is the logging-alone form: the third argument must be log.
+# One evaluation process per GPU: RTX PRO 4500 for oft, cosmos, smolvla and openvla, A100 80 GB for pi0 and xvla.
 set -uo pipefail
 HARNESS=$1; ROOT=$2; MODE=${3:-on}
 CODE=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 [ -f /workspace/notify.sh ] && source /workspace/notify.sh || notify () { echo "$*"; }
 case $MODE in on|log) ;; *) echo "the third argument must be on or log"; exit 2;; esac
+[ "$HARNESS" != openvla ] || [ "$MODE" = log ] || { echo "openvla takes no state: run it with the third argument log"; exit 2; }
 export TZ=ICT-7 MUJOCO_GL=egl HF_HUB_ENABLE_HF_TRANSFER=0
 unset ARM STEP_LOG STATE_CHECK STATE_INPUT_CHECK ENV_SEED DRY_RUN_POLICY LP_LIMIT_PER_BASE SHADOW_DEBIAS BASE_TASKS LP_IDS
 
@@ -20,6 +23,15 @@ oft () {
   "${OFT_PYTHON:-/workspace/venvs/oft/bin/python}" "$CODE/libero_plus/run_oft_variants.py" \
     --pretrained_checkpoint moojink/openvla-7b-oft-finetuned-libero-spatial --task_suite_name libero_spatial \
     --num_trials_per_task 2 --num_steps_wait 10 --run_id_note "identity_$3" --local_log_dir "$2"
+}
+
+openvla () {
+  IDENTITY_CHECK=$1 OUT_DIR=$2 PYTHONPATH=/workspace/LIBERO:/workspace/openvla LIBERO_CONFIG_PATH=/workspace/.libero \
+  OPENVLA_ROOT=/workspace/openvla HF_HOME=/workspace/hf_cache TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 \
+  "${OPENVLA_PYTHON:-/workspace/venvs/openvla/bin/python}" "$CODE/libero_plus/run_openvla_variants.py" \
+    --model_family openvla --pretrained_checkpoint openvla/openvla-7b-finetuned-libero-spatial \
+    --task_suite_name libero_spatial --center_crop True --num_trials_per_task 2 --num_steps_wait 10 \
+    --run_id_note "identity_$3" --local_log_dir "$2"
 }
 
 cosmos () {
@@ -51,6 +63,7 @@ lerobot () {  # mode, output folder, then the arguments of the policy
 play () {
   case $HARNESS in
     oft)     oft "$1" "$2" "$3";;
+    openvla) openvla "$1" "$2" "$3";;
     cosmos)  cosmos "$1" "$2" "$3";;
     smolvla) lerobot "$1" "$2" --policy.path=HuggingFaceVLA/smolvla_libero --policy.n_action_steps=1 --policy.use_amp=false;;
     pi0)     lerobot "$1" "$2" --policy.path=lerobot/pi0_libero_finetuned_v044 --policy.n_action_steps=10;;
