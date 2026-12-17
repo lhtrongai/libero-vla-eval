@@ -32,7 +32,7 @@ RTX="RTX PRO 4500"; A100="A100-SXM4-80GB"
 MODE=relative; REVISION=-; ARGS=()
 case $MODEL in
   oft_joint)         KIND=oft; GPU=$RTX; ACTIONS=8; CKPT=moojink/openvla-7b-oft-finetuned-libero-spatial-object-goal-10;;
-  oft_without_wrist) KIND=oft; GPU=$RTX; ACTIONS=8; CKPT=/workspace/checkpoints/oft_w/libero_spatial
+  oft_without_wrist) KIND=oft; GPU=$RTX; ACTIONS=8; CKPT=/workspace/checkpoints/Sylvest/openvla-7b-oft-finetuned-libero-without-wrist/libero_spatial
                      ARGS=(--num_images_in_input 1 --use_proprio True);;
   cosmos_policy)     KIND=cosmos; GPU=$RTX; ACTIONS=16; CKPT=nvidia/Cosmos-Policy-LIBERO-Predict2-2B;;
   smolvla)           KIND=lerobot; GPU=$RTX; ACTIONS=1; CKPT=HuggingFaceVLA/smolvla_libero
@@ -60,6 +60,12 @@ if [ "$PART" = state_input ]; then
 fi
 [ -d $LP/libero/libero ] || stop "no LIBERO-Plus at $LP"
 [ -x "$PY" ] || stop "no Python at $PY"
+OLD_CKPT=/workspace/checkpoints/oft_w/libero_spatial  # where earlier cells downloaded the subfolder
+if [ "$MODEL" = oft_without_wrist ] && [ ! -e $CKPT ] && [ -d $OLD_CKPT ]; then
+  # run_meta.json records the path, and the pairing check of second_stage.py wants the Hugging Face name in it
+  mkdir -p "$(dirname $CKPT)" && ln -s $OLD_CKPT $CKPT || stop "could not link $CKPT to $OLD_CKPT"
+  notify "start pose $MODEL $PART: linked $CKPT to $OLD_CKPT"
+fi
 [ "$MODEL" != oft_without_wrist ] || [ -f $CKPT/config.json ] || stop "no checkpoint in $CKPT \
 (subfolder libero_spatial of Sylvest/openvla-7b-oft-finetuned-libero-without-wrist)"
 
