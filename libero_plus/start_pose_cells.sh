@@ -11,21 +11,27 @@
 #                (STATE_INPUT_CHECK of instrumentation.py). Writes state_input_check_<model>/summary.json, to be committed
 #                to vla-robustness (results/runs/) before the first arm of the model.
 # The arms are not started from here. X-VLA also needs its settle check and go criteria: absolute_mode_check.sh.
+# OFT per-suite and pi0.5, the start-pose models of the first stage, have the part state_input only: their state input
+# check is a description (11.8.4), and their runner check ran in the first stage.
 #
-#   model              runner                  executed  control mode  GPU of state_input
-#   oft_joint          run_oft_variants.py            8  relative      RTX PRO 4500
-#   oft_without_wrist  run_oft_variants.py            8  relative      RTX PRO 4500
-#   cosmos_policy      run_cosmos_variants.py        16  relative      RTX PRO 4500
-#   smolvla            run_lerobot_variants.py        1  relative      RTX PRO 4500
-#   pi0                run_lerobot_variants.py       10  relative      A100-SXM4-80GB
-#   xvla               run_lerobot_variants.py       30  absolute      A100-SXM4-80GB
+#   model              runner                  executed  control mode  GPU of state_input  parts
+#   oft_joint          run_oft_variants.py            8  relative      RTX PRO 4500        check, state_input
+#   oft_without_wrist  run_oft_variants.py            8  relative      RTX PRO 4500        check, state_input
+#   cosmos_policy      run_cosmos_variants.py        16  relative      RTX PRO 4500        check, state_input
+#   smolvla            run_lerobot_variants.py        1  relative      RTX PRO 4500        check, state_input
+#   pi0                run_lerobot_variants.py       10  relative      A100-SXM4-80GB      check, state_input
+#   xvla               run_lerobot_variants.py       30  absolute      A100-SXM4-80GB      check, state_input
+#   oft_persuite       run_oft_variants.py            8  relative      RTX PRO 4500        state_input
+#   pi05               run_lerobot_variants.py       10  relative      A100-SXM4-80GB      state_input
+# The GPU of oft_persuite and pi05 is the one of their first-stage start-pose cells (gpu in their run metadata).
 # One evaluation process per GPU. Run env/setup_pod.sh on the pod first (Cosmos-Policy: env/cosmos_setup.sh and
 # env/cosmos_lp_setup.sh). The LeRobot checkpoints load at the revision of their earlier cells, from the cache of the
 # volume. OFT without wrist loads from a local folder that holds the subfolder libero_spatial of its repository.
 # Never commit from the pod.
 # Usage: bash libero_plus/start_pose_cells.sh <model> <check|state_input>
 set -uo pipefail
-USAGE="usage: bash libero_plus/start_pose_cells.sh <oft_joint|oft_without_wrist|pi0|xvla|smolvla|cosmos_policy> <check|state_input>"
+USAGE="usage: bash libero_plus/start_pose_cells.sh <oft_joint|oft_without_wrist|pi0|xvla|smolvla|cosmos_policy> <check|state_input>
+       bash libero_plus/start_pose_cells.sh <oft_persuite|pi05> state_input"
 [ $# = 2 ] || { echo "two arguments are needed, got $#"; echo "$USAGE"; exit 2; }
 MODEL=$1; PART=$2
 RTX="RTX PRO 4500"; A100="A100-SXM4-80GB"
@@ -41,6 +47,9 @@ case $MODEL in
                      REVISION=45dcc8fc0e02601c8ccf0554fbd1d26a55070c1f;;
   xvla)              KIND=lerobot; GPU=$A100; ACTIONS=30; CKPT=lerobot/xvla-libero
                      REVISION=12e8783e996944f5c97e490d37d4c145484ed70a; MODE=absolute; ARGS=(--env.control_mode=absolute);;
+  oft_persuite)      KIND=oft; GPU=$RTX; ACTIONS=8; CKPT=moojink/openvla-7b-oft-finetuned-libero-spatial;;  # oft_persuite_cells.sh
+  pi05)              KIND=lerobot; GPU=$A100; ACTIONS=10; CKPT=lerobot/pi05_libero_finetuned_v044      # object_texture_cells.sh
+                     REVISION=7152f13e34c6c115d808aea0e5d08aca74eac14b; ARGS=(--policy.n_action_steps=10);;
   *) echo "unknown model '$MODEL'"; echo "$USAGE"; exit 2;;
 esac
 case $PART in check|state_input) ;; *) echo "unknown part '$PART'"; echo "$USAGE"; exit 2;; esac
@@ -49,6 +58,8 @@ R=/workspace/runs; LP=/workspace/LIBERO-plus; HUB=/workspace/hf_cache/hub
 CODE=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 [ -f /workspace/notify.sh ] && source /workspace/notify.sh || notify () { echo "$*"; }
 stop () { notify "start pose $MODEL $PART: $*, nothing was started"; exit 1; }
+case $MODEL/$PART in oft_persuite/check|pi05/check) stop "a model of the first stage, whose runner check ran in the \
+first stage; only its state input check runs here, as a description (11.8.4)";; esac
 case $KIND in
   oft)     PY=${OFT_PYTHON:-/workspace/venvs/oft/bin/python};;
   cosmos)  PY=/root/venvs/cosmos/bin/python;;
