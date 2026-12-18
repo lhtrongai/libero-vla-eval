@@ -48,8 +48,8 @@ case $MODEL in
   xvla)              KIND=lerobot; GPU=$A100; ACTIONS=30; CKPT=lerobot/xvla-libero
                      REVISION=12e8783e996944f5c97e490d37d4c145484ed70a; MODE=absolute; ARGS=(--env.control_mode=absolute);;
   oft_persuite)      KIND=oft; GPU=$RTX; ACTIONS=8; CKPT=moojink/openvla-7b-oft-finetuned-libero-spatial;;  # oft_persuite_cells.sh
-  pi05)              KIND=lerobot; GPU=$A100; ACTIONS=10; CKPT=lerobot/pi05_libero_finetuned_v044      # object_texture_cells.sh
-                     REVISION=7152f13e34c6c115d808aea0e5d08aca74eac14b; ARGS=(--policy.n_action_steps=10);;
+  pi05)              KIND=lerobot; GPU=$A100; ACTIONS=10; CKPT=lerobot/pi05_libero_finetuned_v044
+                     REVISION=7152f13e34c6c115d808aea0e5d08aca74eac14b;;  # object_texture_cells.sh; n_action_steps from ACTIONS
   *) echo "unknown model '$MODEL'"; echo "$USAGE"; exit 2;;
 esac
 case $PART in check|state_input) ;; *) echo "unknown part '$PART'"; echo "$USAGE"; exit 2;; esac
